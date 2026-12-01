@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
+import { BrandLogo } from '@/components/holiday/brand-logo'
 import { Twitter, Instagram } from 'lucide-react'
 
 export default function Footer() {
@@ -11,7 +12,7 @@ export default function Footer() {
           {/* Brand */}
           <div className="space-y-3">
             <Link href="/" className="flex items-center gap-2">
-              <Image src="/assets/logo.png" alt="R2K2 Logo" width={28} height={28} className="w-7 h-7 object-contain" />
+              <BrandLogo size={28} />
               <span className="font-bold text-base">R2K2</span>
             </Link>
             <p className="text-sm text-muted-foreground leading-relaxed">

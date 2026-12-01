@@ -1,5 +1,7 @@
 // Calm, soft ambient backdrop — a couple of very subtle static color washes
 // behind all page content. Purely decorative and non-interactive.
+import { HOLIDAY_THEME } from "@/lib/holiday"
+
 export default function FloatingBackground() {
   return (
     <div
@@ -22,7 +24,7 @@ export default function FloatingBackground() {
       />
       <div
         className="cloud-orb h-[36rem] w-[36rem] bottom-[-12rem] -right-40"
-        style={{ background: "oklch(0.6 0.24 305)" }}
+        style={{ background: HOLIDAY_THEME ? "oklch(0.5 0.2 25)" : "oklch(0.6 0.24 305)" }}
       />
 
       {/* Soft top highlight for depth */}
