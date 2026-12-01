@@ -117,6 +117,14 @@
   --font-sans: 'Geist', 'Geist Fallback';
   --font-mono: 'Geist Mono', 'Geist Mono Fallback';
 
+  /* Holiday accents */
+  --color-holiday-red: oklch(0.58 0.22 25);
+  --color-holiday-red-dark: oklch(0.45 0.19 25);
+  --color-holiday-green: oklch(0.62 0.17 150);
+  --color-holiday-gold: oklch(0.85 0.15 85);
+  --color-holiday-blue: oklch(0.7 0.16 240);
+  --color-snow: oklch(0.98 0.005 250);
+
   /* Soft dark palette with a vibrant blue → purple identity */
   --color-background: oklch(0.16 0.03 270);
   --color-foreground: oklch(0.96 0.01 275);
@@ -414,6 +422,53 @@
 .lb-card:hover {
   transform: translateY(-3px);
   box-shadow: 0 12px 40px -12px oklch(0.65 0.2 250 / 0.4);
+}
+
+/* ==========================================================================
+   Holiday theme
+   ========================================================================== */
+
+@keyframes snow-fall {
+  from { transform: translateY(-5vh); }
+  to { transform: translateY(105vh); }
+}
+
+@keyframes snow-sway {
+  0%, 100% { margin-left: 0; }
+  50% { margin-left: 18px; }
+}
+
+.snowflake {
+  position: absolute;
+  top: 0;
+  border-radius: 9999px;
+  background: var(--color-snow);
+  box-shadow: 0 0 4px oklch(0.98 0.005 250 / 0.6);
+  animation-name: snow-fall, snow-sway;
+  animation-timing-function: linear, ease-in-out;
+  animation-iteration-count: infinite, infinite;
+  will-change: transform;
+}
+
+@keyframes bulb-twinkle {
+  0%, 100% { opacity: 1; box-shadow: 0 0 6px 1px currentColor; }
+  50% { opacity: 0.45; box-shadow: 0 0 2px 0 currentColor; }
+}
+
+.holiday-bulb {
+  animation: bulb-twinkle 1.6s ease-in-out infinite;
+}
+
+.holiday-wire {
+  background-image: linear-gradient(oklch(0.35 0.03 270), oklch(0.35 0.03 270));
+  background-size: 100% 1px;
+  background-repeat: no-repeat;
+  background-position: 0 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowfall { display: none; }
+  .holiday-bulb { animation: none; }
 }
 
 /* Support @property for smooth conic-gradient animation where available */

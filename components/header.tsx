@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
 import { Menu, ChevronDown, LogOut, User } from 'lucide-react'
 import Image from 'next/image'
+import { BrandLogo } from '@/components/holiday/brand-logo'
+import { HolidayLights } from '@/components/holiday/holiday-lights'
 import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
@@ -74,15 +76,10 @@ function Header() {
 
   return (
     <header className="border-b border-white/10 bg-background/60 backdrop-blur-2xl backdrop-saturate-150 sticky top-0 z-50 shadow-[0_8px_30px_-16px_oklch(0.05_0.02_265)]">
+      <HolidayLights />
       <div className="container mx-auto px-4 py-4 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2 md:gap-3">
-          <Image 
-            src="/assets/logo.png" 
-            alt="R2K2 Logo" 
-            width={32} 
-            height={32}
-            className="w-8 h-8 object-contain"
-          />
+          <BrandLogo size={32} />
           <span className="font-bold text-base md:text-lg" style={{ textShadow: '0 0 8px rgba(59,130,246,0.9), 0 0 20px rgba(59,130,246,0.5)' }}>R2K2</span>
         </Link>
 

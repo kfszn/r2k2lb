@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { usePathname } from 'next/navigation'
+import { BrandLogo } from '@/components/holiday/brand-logo'
 
 const MIN_DISPLAY = 1400 // minimum time the loader stays on screen (ms)
 const FADE_MS = 300 // fade-out transition duration (ms)
@@ -135,13 +136,7 @@ export default function PageLoader() {
       <div className="flex flex-col items-center gap-6">
         <div className="logo-bounce flex h-24 w-24 items-center justify-center">
           {/* Plain img so it renders instantly without Next image optimization delay */}
-          <img
-            src="/assets/logo.png"
-            alt="R2K2 Logo"
-            loading="eager"
-            decoding="async"
-            className="logo-glow h-24 w-24 object-contain"
-          />
+          <BrandLogo size={96} plainImg imageClassName="logo-glow" />
         </div>
 
         <div className="relative h-6 w-72 max-w-[85vw] text-center sm:w-96">

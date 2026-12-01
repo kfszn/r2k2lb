@@ -8,6 +8,7 @@ import Footer from '@/components/footer'
 import FloatingBackground from '@/components/floating-background'
 import PageLoader from '@/components/page-loader'
 import AgeGate from '@/components/age-gate'
+import Snowfall from '@/components/holiday/snowfall'
 import './globals.css'
 
 const _geist = Geist({ subsets: ["latin"] });
@@ -40,6 +41,7 @@ export default function RootLayout({
         <PageLoader />
         <AgeGate />
         <FloatingBackground />
+        <Snowfall />
         <BracketProvider>
           {children}
         </BracketProvider>
