@@ -34,7 +34,10 @@ export function BrandLogo({ size, className, imageClassName, plainImg }: BrandLo
         />
       )}
       {HOLIDAY_THEME && (
-        <SantaHat className="absolute left-1/2 top-0 w-[62%] -translate-x-[46%] -translate-y-[58%] -rotate-12 drop-shadow-sm" />
+        <SantaHat
+          className="absolute -rotate-[8deg] drop-shadow-sm"
+          style={{ left: '27%', top: '-19%', width: '46%' }}
+        />
       )}
     </span>
   )
