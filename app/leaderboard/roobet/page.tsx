@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import RoobetLeaderboardClient from './roobet-leaderboard-client'
 import { getCurrentRoobetPeriod } from '@/lib/roobet/period'
 import { generatePageMetadata } from '@/lib/seo-metadata'
+import { JsonLd, leaderboardStructuredData } from '@/lib/structured-data'
 
 export const metadata: Metadata = generatePageMetadata('roobet')
 
@@ -12,5 +13,16 @@ export const metadata: Metadata = generatePageMetadata('roobet')
 export const dynamic = 'force-dynamic'
 
 export default function RoobetLeaderboardPage() {
-  return <RoobetLeaderboardClient initialPeriod={getCurrentRoobetPeriod()} />
+  return (
+    <>
+      <JsonLd
+        data={leaderboardStructuredData({
+          name: 'Roobet Leaderboard',
+          path: '/leaderboard/roobet',
+          description: 'Weekly Roobet wager leaderboard with a $5,000 prize pool. Play with code R2K2.',
+        })}
+      />
+      <RoobetLeaderboardClient initialPeriod={getCurrentRoobetPeriod()} />
+    </>
+  )
 }
