@@ -23,6 +23,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: new Date(),
     },
     {
+      url: '/songs',
+      changeFrequency: 'daily' as const,
+      priority: 0.5,
+      lastModified: new Date(),
+    },
+    {
       url: '/wager-races',
       changeFrequency: 'weekly' as const,
       priority: 0.8,

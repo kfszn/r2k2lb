@@ -13,6 +13,8 @@ const COMMAND_ALIASES: Record<string, string> = {
   r: 'request',
   commands: 'help',
   r2k2: 'help',
+  sr: 'song',
+  songrequest: 'song',
 }
 
 export interface KickChatPayload {
@@ -94,7 +96,7 @@ function formatAmount(amount: number) {
 
 const HELP_MESSAGE =
   'Sign up at r2k2.gg and link your Kick with !verify <Account ID> (found on r2k2.gg/account) to earn points. ' +
-  'Commands: !points | !entry <roobet name> | !request <slot> | !gtb <balance> | !gtm <multi> | !status | !bracket'
+  'Commands: !points | !entry <roobet name> | !request <slot> | !song <song or Spotify link> | !gtb <balance> | !gtm <multi> | !status | !bracket'
 
 const commands: Record<string, (ctx: CommandContext) => Promise<string | null>> = {
   async help({ username }) {
@@ -129,6 +131,14 @@ const commands: Record<string, (ctx: CommandContext) => Promise<string | null>> 
     if (!slotName) return mention(username, 'Usage: !request <slot name>')
     const { data } = await api('/api/bot/slot-call', { kickUsername: username, slotName })
     const message = text(data?.message) || 'Could not add your slot call right now.'
+    return data?.success ? message : mention(username, message)
+  },
+
+  async song({ username, rest, api }) {
+    const query = rest.slice(0, 200)
+    if (!query) return mention(username, 'Usage: !song <song name or Spotify link>')
+    const { data } = await api('/api/bot/song-request', { kickUsername: username, query })
+    const message = text(data?.message) || 'Could not request that song right now.'
     return data?.success ? message : mention(username, message)
   },
 

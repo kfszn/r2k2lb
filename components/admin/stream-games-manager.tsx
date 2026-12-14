@@ -9,6 +9,7 @@ import { SlotCalls } from '@/components/admin/slot-calls';
 import { Predictions } from '@/components/admin/predictions';
 import { Giveaway } from '@/components/admin/giveaway';
 import { KickBotStatus } from '@/components/admin/kick-bot-status';
+import { SpotifyStatus } from '@/components/admin/spotify-status';
 import { Scale, Gift, Phone, ArrowLeft, Brain, PartyPopper } from 'lucide-react';
 
 type GameType = 'menu' | 'control-balance' | 'bonus-hunts' | 'slot-calls' | 'predictions' | 'giveaway';
@@ -65,6 +66,7 @@ export function StreamGamesManager() {
   return (
     <div className="space-y-6">
       <KickBotStatus />
+      <SpotifyStatus />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {GAMES.map((game) => (
           <Card
