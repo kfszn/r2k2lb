@@ -107,7 +107,7 @@ export function WelcomeBonusCard() {
 
       {error && <p className="text-xs text-destructive">{error}</p>}
       <p className="text-[10px] text-muted-foreground italic">
-        One redemption per month. Resets with the new {status.periodLabel.replace(' Welcome Bonus', '')} cycle.
+        One redemption per calendar month. Resets on the 1st of each month (UTC).
       </p>
     </div>
   )
