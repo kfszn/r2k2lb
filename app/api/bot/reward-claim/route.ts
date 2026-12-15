@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { getWelcomeBonusMonth, WELCOME_BONUS_PLATFORM } from '@/lib/welcome-bonus'
 
 const CATEGORIES = [
   'wager_milestone',
@@ -73,6 +74,27 @@ export async function POST(req: Request) {
     }
   }
 
+  const isRoobetWelcomeBonus = category === 'welcome_bonus' && platform === WELCOME_BONUS_PLATFORM
+  const welcomeMonth = isRoobetWelcomeBonus ? getWelcomeBonusMonth() : null
+
+  if (welcomeMonth) {
+    const { data: alreadyClaimed } = await supabase
+      .from('reward_claims')
+      .select('id, status')
+      .eq('platform', WELCOME_BONUS_PLATFORM)
+      .eq('category', 'welcome_bonus')
+      .ilike('username', username)
+      .or(`period_label.eq."${welcomeMonth.label}",and(created_at.gte.${welcomeMonth.startISO},created_at.lt.${welcomeMonth.endISO})`)
+      .limit(1)
+      .maybeSingle()
+    if (alreadyClaimed) {
+      return NextResponse.json(
+        { success: false, message: 'This player already claimed the Roobet welcome bonus this calendar month.' },
+        { status: 409 }
+      )
+    }
+  }
+
   const notes = ['Submitted via Discord /claim', discordUser && `Discord: ${discordUser}`, sourceTag]
     .filter(Boolean)
     .join(' | ')
@@ -86,13 +108,20 @@ export async function POST(req: Request) {
       title: title ?? `${category.replace(/_/g, ' ')} (Discord claim)`,
       amount: Math.round(amount * 100) / 100,
       status: 'pending',
-      period_label: periodLabel,
+      period_label: welcomeMonth ? welcomeMonth.label : periodLabel,
       notes,
     })
     .select('id, status')
     .single()
 
   if (error) {
+    // 23505 = unique violation: a simultaneous request already claimed this month's welcome bonus.
+    if (error.code === '23505' && welcomeMonth) {
+      return NextResponse.json(
+        { success: false, message: 'This player already claimed the Roobet welcome bonus this calendar month.' },
+        { status: 409 }
+      )
+    }
     console.error('[bot/reward-claim] insert failed:', error.message)
     return NextResponse.json({ success: false, message: 'Could not save claim.' }, { status: 500 })
   }
