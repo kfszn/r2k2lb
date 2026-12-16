@@ -171,6 +171,7 @@ export function PodiumCard({
   size = 'md',
   movement,
   bumped = false,
+  gap,
 }: {
   rank: 1 | 2 | 3
   name: string
@@ -181,6 +182,8 @@ export function PodiumCard({
   size?: 'sm' | 'md' | 'lg'
   movement?: Movement
   bumped?: boolean
+  share?: number
+  gap?: string
 }) {
   const [imgError, setImgError] = useState(false)
   const tier = TIER[rank]
@@ -239,6 +242,9 @@ export function PodiumCard({
             <span className="opacity-80">Prize</span>
             <span className={`font-bold ${size === 'lg' ? 'text-base' : ''}`}>{prize}</span>
           </div>
+          {gap && (
+            <p className={`pt-0.5 font-mono text-[11px] ${isFirst ? 'text-primary' : 'text-muted-foreground'}`}>{gap}</p>
+          )}
         </div>
       </div>
     </div>
@@ -257,6 +263,8 @@ export function PlayerRow({
   fallback,
   movement,
   bumped = false,
+  share,
+  gap,
 }: {
   rank: number
   name: string
@@ -266,6 +274,8 @@ export function PlayerRow({
   fallback: string
   movement?: Movement
   bumped?: boolean
+  share?: number
+  gap?: string
 }) {
   const [imgError, setImgError] = useState(false)
   const hasRealAvatar = Boolean(avatar) && !imgError
@@ -273,6 +283,13 @@ export function PlayerRow({
     <div
       className={`group relative grid grid-cols-[56px_1fr_130px_100px] items-center px-4 py-3 transition-colors hover:bg-primary/5 ${bumped ? 'lb-bump' : ''}`}
     >
+      {share !== undefined && (
+        <div
+          aria-hidden
+          className="lb-share pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r from-primary/15 to-primary/0 transition-[width] duration-1000 ease-out"
+          style={{ width: `${Math.max(2, Math.min(100, share * 100))}%` }}
+        />
+      )}
       {/* hover accent line */}
       <div className="absolute left-0 top-0 h-full w-0.5 origin-top scale-y-0 bg-primary transition-transform duration-200 group-hover:scale-y-100" />
       <div className="flex items-center">
@@ -294,10 +311,15 @@ export function PlayerRow({
             </div>
           )}
         </div>
-        <p className="truncate text-sm font-semibold">{name}</p>
-        <MovementBadge movement={movement} />
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="truncate text-sm font-semibold">{name}</p>
+            <MovementBadge movement={movement} />
+          </div>
+          {gap && <p className="truncate font-mono text-[11px] text-muted-foreground">{gap}</p>}
+        </div>
       </div>
-      <p className="text-right font-mono text-sm font-semibold tabular-nums text-foreground">{wagered}</p>
+      <p className="relative text-right font-mono text-sm font-semibold tabular-nums text-foreground">{wagered}</p>
       <p className="text-right font-mono text-sm font-bold tabular-nums text-accent">{prize}</p>
     </div>
   )

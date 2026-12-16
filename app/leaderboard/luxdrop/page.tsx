@@ -165,8 +165,22 @@ export default function LuxdropLeaderboard() {
     selectedPeriod
   )
   const liveProps = (entry: LuxDropEntry) => {
-    const id = getEntryName(entry)
-    return { movement: movement.get(id), bumped: bumped.has(id) }
+  const id = getEntryName(entry)
+  const index = entries.indexOf(entry)
+  const value = getEntryWagered(entry)
+  const leader = entries[0] ? getEntryWagered(entries[0]) : 0
+  let gap: string | undefined
+  if (index === 0 && entries[1]) {
+    gap = `Leading by ${formatMoney(value - getEntryWagered(entries[1]))}`
+  } else if (index > 0) {
+    gap = `${formatMoney(Math.max(0, getEntryWagered(entries[index - 1]) - value))} to pass #${index}`
+  }
+  return {
+    movement: movement.get(id),
+    bumped: bumped.has(id),
+    share: leader > 0 ? value / leader : 0,
+    gap: showPrevious ? undefined : gap,
+  }
   }
 
   // Close dropdown when clicking outside
@@ -248,7 +262,7 @@ export default function LuxdropLeaderboard() {
         <div className="container mx-auto px-4">
           <div className="max-w-4xl mx-auto text-center space-y-6">
             <div className="animate-fade-in-up">
-              <LiveStatus updatedAt={updatedAt} refreshing={refreshing} ended={showPrevious} />
+              <LiveStatus updatedAt={updatedAt} refreshing={refreshing} ended={showPrevious} intervalMs={LIVE_REFRESH_MS} />
             </div>
             <img
               src="/assets/luxdrop.png"

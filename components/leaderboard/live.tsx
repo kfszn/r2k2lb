@@ -132,10 +132,12 @@ export function LiveStatus({
   updatedAt,
   refreshing = false,
   ended = false,
+  intervalMs = 60_000,
 }: {
   updatedAt: Date | null
   refreshing?: boolean
   ended?: boolean
+  intervalMs?: number
 }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -153,20 +155,34 @@ export function LiveStatus({
   }
 
   const seconds = updatedAt ? Math.max(0, Math.floor((now - updatedAt.getTime()) / 1000)) : null
+  const elapsedMs = updatedAt ? Math.max(0, now - updatedAt.getTime()) : 0
+  const progress = intervalMs > 0 ? Math.min(1, elapsedMs / intervalMs) : 0
+  const nextIn = Math.max(0, Math.ceil((intervalMs - elapsedMs) / 1000))
 
   return (
     <span
-      className="inline-flex items-center gap-2.5 rounded-full border border-primary/30 bg-primary/5 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-primary"
+      className="relative inline-flex items-center gap-2.5 overflow-hidden rounded-full border border-primary/40 bg-primary/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-primary shadow-[0_0_24px_-6px_var(--primary)]"
       aria-live="polite"
     >
-      <span className="relative flex h-2 w-2" aria-hidden>
+      <span className="relative flex h-2.5 w-2.5" aria-hidden>
         <span className="lb-live-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
-        <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" />
       </span>
       Live
       <span className="font-mono normal-case tracking-normal text-muted-foreground" suppressHydrationWarning>
-        {refreshing ? 'updating…' : seconds === null ? 'connecting…' : `updated ${formatAgo(seconds)}`}
+        {refreshing
+          ? 'updating…'
+          : seconds === null
+            ? 'connecting…'
+            : `updated ${formatAgo(seconds)} · next in ${nextIn}s`}
       </span>
+      {updatedAt && !refreshing && (
+        <span
+          aria-hidden
+          className="absolute bottom-0 left-0 h-0.5 bg-primary transition-[width] duration-1000 ease-linear"
+          style={{ width: `${(1 - progress) * 100}%` }}
+        />
+      )}
     </span>
   )
 }
