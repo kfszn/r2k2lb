@@ -14,21 +14,13 @@ interface Track {
 interface SongsData {
   enabled: boolean
   nowPlaying: (Track & { progressMs: number; durationMs: number; isPlaying: boolean }) | null
-  recent: (Track & { id: string; requestedBy: string; requestedAt: string })[]
+  upNext: (Track & { id: string; requestedBy: string })[]
 }
 
 const fetcher = async (url: string): Promise<SongsData> => {
   const res = await fetch(url)
   if (!res.ok) throw new Error('Could not load songs')
   return res.json()
-}
-
-function timeAgo(iso: string) {
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000)
-  if (mins < 1) return 'just now'
-  if (mins < 60) return `${mins}m ago`
-  const hours = Math.round(mins / 60)
-  return hours < 24 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`
 }
 
 function Cover({ src, size }: { src: string | null; size: number }) {
@@ -108,16 +100,17 @@ export function SongRequestsBoard() {
         )}
       </section>
 
-      <section aria-labelledby="recent-requests" className="flex flex-col gap-3">
-        <h2 id="recent-requests" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-          Recent requests
+      <section aria-labelledby="up-next" className="flex flex-col gap-3">
+        <h2 id="up-next" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+          Up next
         </h2>
-        {data.recent.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No requests yet. Be the first with !song in chat.</p>
+        {data.upNext.length === 0 ? (
+          <p className="text-sm text-muted-foreground">The queue is empty. Request a song with !song in chat.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card text-card-foreground">
-            {data.recent.map((song) => (
+          <ol className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card text-card-foreground">
+            {data.upNext.map((song, index) => (
               <li key={song.id} className="flex items-center gap-3 p-3">
+                <span className="w-5 shrink-0 text-center text-xs tabular-nums text-muted-foreground">{index + 1}</span>
                 <Cover src={song.albumArt} size={44} />
                 <div className="min-w-0 flex-1">
                   {song.url ? (
@@ -129,13 +122,10 @@ export function SongRequestsBoard() {
                   )}
                   <p className="truncate text-xs text-muted-foreground">{song.artists}</p>
                 </div>
-                <div className="shrink-0 text-right text-xs">
-                  <p className="text-foreground">@{song.requestedBy}</p>
-                  <p className="text-muted-foreground">{timeAgo(song.requestedAt)}</p>
-                </div>
+                <p className="max-w-28 shrink-0 truncate text-right text-xs text-muted-foreground">@{song.requestedBy}</p>
               </li>
             ))}
-          </ul>
+          </ol>
         )}
       </section>
     </div>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { SpotifyError, addToQueue, findTrack, getSupabaseAdmin, loadSpotifyAuth } from '@/lib/spotify/client'
+import { SpotifyError, findTrack, getSupabaseAdmin, loadSpotifyAuth } from '@/lib/spotify/client'
+import { COUNTED_STATUSES, MAX_PENDING, syncQueue } from '@/lib/spotify/queue'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +21,7 @@ function reply(success: boolean, message: string, status = 200, extra: Record<st
   return NextResponse.json({ success, message, ...extra }, { status })
 }
 
-// Called by the Kick chat bot for !song <name or Spotify link>. Queues straight into Spotify.
+// Called by the Kick chat bot for !song <name or Spotify link>. Adds to the site queue, which feeds Spotify one song at a time.
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
   if (!body) return reply(false, 'Invalid JSON body.', 400)
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
     .from('song_requests')
     .select('created_at')
     .ilike('kick_username', kickUsername)
-    .eq('status', 'queued')
+    .in('status', COUNTED_STATUSES)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()
@@ -77,7 +78,7 @@ export async function POST(req: Request) {
     .from('song_requests')
     .select('id')
     .eq('track_uri', track.uri)
-    .eq('status', 'queued')
+    .in('status', COUNTED_STATUSES)
     .gte('created_at', new Date(Date.now() - REPEAT_WINDOW_MS).toISOString())
     .limit(1)
     .maybeSingle()
@@ -91,14 +92,17 @@ export async function POST(req: Request) {
     duration_ms: track.durationMs,
   }
 
-  try {
-    await addToQueue(track.uri)
-  } catch (error) {
-    const code = error instanceof SpotifyError ? error.code : 'api_error'
-    await log({ status: 'failed', error: code, ...trackFields })
-    return reply(false, ERROR_MESSAGES[code])
-  }
+  const { count: waiting } = await supabase
+    .from('song_requests')
+    .select('id', { count: 'exact', head: true })
+    .in('status', ['pending', 'sent'])
+  if ((waiting ?? 0) >= MAX_PENDING) return reply(false, 'The song queue is full right now, try again later.')
 
-  await log({ status: 'queued', ...trackFields })
-  return reply(true, `@${kickUsername} queued ${track.name} by ${track.artists}`, 200, { track })
+  const { error: insertError } = await log({ status: 'pending', position: Date.now(), ...trackFields })
+  if (insertError) return reply(false, ERROR_MESSAGES.api_error)
+
+  await syncQueue().catch(() => null)
+  return reply(true, `@${kickUsername} added ${track.name} by ${track.artists} to the queue (#${(waiting ?? 0) + 1})`, 200, {
+    track,
+  })
 }

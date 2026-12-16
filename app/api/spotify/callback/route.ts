@@ -37,20 +37,6 @@ export async function GET(request: NextRequest) {
   }
   if (!tokens.refresh_token) return fail('no_refresh_token')
 
-  let accountName: string | null = null
-  try {
-    const me = await fetch('https://api.spotify.com/v1/me', {
-      headers: { Authorization: `Bearer ${tokens.access_token}` },
-      cache: 'no-store',
-    })
-    if (me.ok) {
-      const profile = await me.json()
-      accountName = profile.display_name || profile.id || null
-    }
-  } catch {
-    // The profile is only shown in the admin card; the connection still works without it.
-  }
-
   const { error } = await getSupabaseAdmin()
     .from('spotify_auth')
     .upsert({
@@ -58,7 +44,7 @@ export async function GET(request: NextRequest) {
       access_token: tokens.access_token,
       refresh_token: tokens.refresh_token,
       expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
-      account_name: accountName,
+      account_name: null,
       updated_at: new Date().toISOString(),
     })
   if (error) return fail('db_error')

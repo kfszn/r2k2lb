@@ -152,6 +152,14 @@ export async function addToQueue(uri: string) {
   throw new SpotifyError('api_error')
 }
 
+export async function playerControl(action: 'pause' | 'play' | 'next') {
+  const res = await spotifyFetch(`/me/player/${action}`, { method: action === 'next' ? 'POST' : 'PUT' })
+  if (res.ok) return
+  if (res.status === 404) throw new SpotifyError('no_device')
+  if (res.status === 403) throw new SpotifyError('not_premium')
+  throw new SpotifyError('api_error')
+}
+
 export async function getNowPlaying(): Promise<(SpotifyTrack & { progressMs: number; isPlaying: boolean }) | null> {
   try {
     const res = await spotifyFetch('/me/player/currently-playing')

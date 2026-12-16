@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { SongQueuePanel } from '@/components/admin/song-queue-panel';
 
 interface SongRequestRow {
   id: string;
@@ -15,7 +16,7 @@ interface SongRequestRow {
   query: string;
   track_name: string | null;
   artists: string | null;
-  status: 'queued' | 'failed';
+  status: 'queued' | 'failed' | 'pending' | 'sent' | 'playing' | 'played' | 'skipped' | 'removed';
   error: string | null;
   created_at: string;
 }
@@ -23,7 +24,6 @@ interface SongRequestRow {
 interface SpotifyStatusData {
   configured: boolean;
   connected: boolean;
-  account: string | null;
   requestsEnabled: boolean;
   recent: SongRequestRow[];
 }
@@ -46,6 +46,16 @@ const FAILURE_TEXT: Record<string, string> = {
   not_premium: 'rejected',
   not_connected: 'not connected',
   api_error: 'Spotify error',
+};
+
+const STATUS_TEXT: Record<string, string> = {
+  queued: 'Sent',
+  pending: 'Waiting',
+  sent: 'In Spotify',
+  playing: 'Playing',
+  played: 'Played',
+  skipped: 'Skipped',
+  removed: 'Removed',
 };
 
 const fetcher = async (url: string): Promise<SpotifyStatusData> => {
@@ -113,7 +123,7 @@ export function SpotifyStatus() {
           ) : data?.connected ? (
             <Badge variant="secondary" className="gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-              Connected{data.account ? ` as ${data.account}` : ''}
+              Connected
             </Badge>
           ) : (
             <Badge variant="destructive" className="gap-1.5">
@@ -123,7 +133,7 @@ export function SpotifyStatus() {
           )}
         </div>
         <CardDescription className="text-xs leading-relaxed">
-          {'Chat types !song <name or Spotify link> and it goes straight into your Spotify queue. Spotify must be open and playing on a device. Limits: 1 song per person every 3 min, songs under 8 min, no repeats within 30 min.'}
+          {'Chat types !song <name or Spotify link> and it joins the queue below. Spotify must be open and playing on a device. Limits: 1 song per person every 3 min, songs under 8 min, no repeats within 30 min, 30 songs waiting max.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -175,6 +185,8 @@ export function SpotifyStatus() {
           )}
         </div>
 
+        {data?.connected && <SongQueuePanel />}
+
         {data?.recent && data.recent.length > 0 && (
           <div className="flex flex-col gap-1">
             <p className="text-xs font-medium text-muted-foreground">Recent requests</p>
@@ -189,8 +201,8 @@ export function SpotifyStatus() {
                       @{r.kick_username} · {timeAgo(r.created_at)}
                     </p>
                   </div>
-                  {r.status === 'queued' ? (
-                    <Badge variant="secondary" className="shrink-0">Queued</Badge>
+                  {r.status !== 'failed' ? (
+                    <Badge variant="secondary" className="shrink-0">{STATUS_TEXT[r.status] ?? r.status}</Badge>
                   ) : (
                     <Badge variant="outline" className="shrink-0 text-muted-foreground">
                       {FAILURE_TEXT[r.error ?? ''] ?? 'failed'}
