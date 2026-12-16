@@ -424,6 +424,26 @@
   box-shadow: 0 12px 40px -12px oklch(0.65 0.2 250 / 0.4);
 }
 
+/* Live leaderboard: pulsing status dot + brief highlight when a row's wager grows */
+@keyframes lb-live-ping {
+  75%, 100% { transform: scale(2.4); opacity: 0; }
+}
+.lb-live-ping {
+  animation: lb-live-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes lb-bump {
+  0% { background-color: oklch(0.65 0.2 250 / 0.28); }
+  100% { background-color: transparent; }
+}
+.lb-bump {
+  animation: lb-bump 2.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lb-live-ping, .lb-bump { animation: none; }
+}
+
 /* ==========================================================================
    Holiday theme
    ========================================================================== */

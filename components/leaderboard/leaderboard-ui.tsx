@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { Crown, Medal, Trophy } from 'lucide-react'
+import { MovementBadge, type Movement } from './live'
 
 // ---------------------------------------------------------------------------
 // Animated futuristic backdrop — fixed, non-interactive
@@ -168,6 +169,8 @@ export function PodiumCard({
   prize,
   fallback,
   size = 'md',
+  movement,
+  bumped = false,
 }: {
   rank: 1 | 2 | 3
   name: string
@@ -176,6 +179,8 @@ export function PodiumCard({
   prize: ReactNode
   fallback: string
   size?: 'sm' | 'md' | 'lg'
+  movement?: Movement
+  bumped?: boolean
 }) {
   const [imgError, setImgError] = useState(false)
   const tier = TIER[rank]
@@ -218,10 +223,15 @@ export function PodiumCard({
           )}
         </div>
 
-        <p className={`w-full truncate font-bold text-foreground ${size === 'lg' ? 'text-xl' : 'text-sm'}`}>{name}</p>
+        <div className="flex w-full min-w-0 items-center justify-center gap-2">
+          <p className={`truncate font-bold text-foreground ${size === 'lg' ? 'text-xl' : 'text-sm'}`}>{name}</p>
+          <MovementBadge movement={movement} />
+        </div>
 
         <div className="w-full space-y-1.5">
-          <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5 text-xs">
+          <div
+            className={`flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5 text-xs ${bumped ? 'lb-bump' : ''}`}
+          >
             <span className="text-muted-foreground">Wagered</span>
             <span className="font-mono font-semibold tabular-nums text-foreground">{wagered}</span>
           </div>
@@ -245,6 +255,8 @@ export function PlayerRow({
   wagered,
   prize,
   fallback,
+  movement,
+  bumped = false,
 }: {
   rank: number
   name: string
@@ -252,11 +264,15 @@ export function PlayerRow({
   wagered: string
   prize: ReactNode
   fallback: string
+  movement?: Movement
+  bumped?: boolean
 }) {
   const [imgError, setImgError] = useState(false)
   const hasRealAvatar = Boolean(avatar) && !imgError
   return (
-    <div className="group relative grid grid-cols-[56px_1fr_130px_100px] items-center px-4 py-3 transition-colors hover:bg-primary/5">
+    <div
+      className={`group relative grid grid-cols-[56px_1fr_130px_100px] items-center px-4 py-3 transition-colors hover:bg-primary/5 ${bumped ? 'lb-bump' : ''}`}
+    >
       {/* hover accent line */}
       <div className="absolute left-0 top-0 h-full w-0.5 origin-top scale-y-0 bg-primary transition-transform duration-200 group-hover:scale-y-100" />
       <div className="flex items-center">
@@ -279,6 +295,7 @@ export function PlayerRow({
           )}
         </div>
         <p className="truncate text-sm font-semibold">{name}</p>
+        <MovementBadge movement={movement} />
       </div>
       <p className="text-right font-mono text-sm font-semibold tabular-nums text-foreground">{wagered}</p>
       <p className="text-right font-mono text-sm font-bold tabular-nums text-accent">{prize}</p>

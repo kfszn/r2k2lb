@@ -13,6 +13,7 @@ import {
   TableHeader,
   PrizePool,
 } from '@/components/leaderboard/leaderboard-ui'
+import { CountUp, LiveStatus, useLivePoll, useRankMovement } from '@/components/leaderboard/live'
 import type { RoobetPeriod } from '@/lib/roobet/period'
 import {
   normalizeRoobetEntries,
@@ -34,6 +35,7 @@ import { ROOBET_PRIZE_TOTAL, ROOBET_REWARDS } from '@/lib/roobet/leaderboard-rew
 // ---------------------------------------------------------------------------
 const PRIZE_TOTAL = ROOBET_PRIZE_TOTAL
 const REWARDS: number[] = ROOBET_REWARDS
+const LIVE_REFRESH_MS = 60_000
 
 function formatDisplay(start: string, end: string): string {
   const s = new Date(start + 'T00:00:00Z')
@@ -80,7 +82,7 @@ function normalizeEntries(raw: unknown): RoobetEntry[] {
 }
 
 function getEntryId(e: RoobetEntry): string {
-  return String(e.userId ?? e.id ?? Math.random())
+  return String(e.userId ?? e.id ?? getEntryName(e))
 }
 // Rank badges are served from our own origin: loading ~40 icons straight from
 // Roobet's CDN gets some of them throttled in visitors' browsers, which made
@@ -104,6 +106,8 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
   const [timeRemaining, setTimeRemaining] = useState<string>('')
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [archivedPeriods, setArchivedPeriods] = useState<ArchivedPeriod[]>([])
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
 
   const showPrevious = selectedPeriod !== 'current'
   const activePeriodConfig = archivedPeriods.find(p => p.label === selectedPeriod) ?? null
@@ -129,10 +133,14 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
   // ---------------------------------------------------------------------------
   // Fetch leaderboard entries (live for current, snapshot for archived)
   // ---------------------------------------------------------------------------
-  const loadLeaderboard = async (period: string) => {
-    setLoading(true)
-    setError(null)
-    setSearchQuery('')
+  const loadLeaderboard = async (period: string, { silent = false } = {}) => {
+    if (silent) {
+      setRefreshing(true)
+    } else {
+      setLoading(true)
+      setError(null)
+      setSearchQuery('')
+    }
     try {
       if (period !== 'current') {
         const found = archivedPeriods.find(p => p.label === period)
@@ -147,21 +155,35 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
       )
       const json = await res.json()
       if (!res.ok) {
-        setError(`${json.error ?? 'Failed to load leaderboard'}${json.detail ? ` — ${json.detail}` : ''}`)
+        // A failed background refresh keeps the last good board on screen.
+        if (!silent) setError(`${json.error ?? 'Failed to load leaderboard'}${json.detail ? ` — ${json.detail}` : ''}`)
         return
       }
       setEntries(sortByWeightedWager(normalizeEntries(json)))
+      setUpdatedAt(new Date())
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error'
-      setError(`Failed to fetch leaderboard — ${msg}`)
+      if (!silent) setError(`Failed to fetch leaderboard — ${msg}`)
     } finally {
       setLoading(false)
+      setRefreshing(false)
     }
   }
 
   useEffect(() => {
     loadLeaderboard('current')
   }, [])
+
+  useLivePoll(() => loadLeaderboard('current', { silent: true }), LIVE_REFRESH_MS, !showPrevious && !error)
+
+  const { movement, bumped } = useRankMovement(
+    showPrevious ? [] : entries.map((e) => ({ id: getEntryName(e), value: getEntryWagered(e) })),
+    selectedPeriod
+  )
+  const liveProps = (entry: RoobetEntry) => {
+    const id = getEntryName(entry)
+    return { movement: movement.get(id), bumped: bumped.has(id) }
+  }
 
   useEffect(() => {
     if (!dropdownOpen) return
@@ -268,9 +290,9 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
       <section className="relative overflow-hidden py-16">
         <div className="container mx-auto px-4">
           <div className="max-w-4xl mx-auto text-center space-y-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-primary animate-fade-in-up">
-              Live Competition
-            </span>
+            <div className="animate-fade-in-up">
+              <LiveStatus updatedAt={updatedAt} refreshing={refreshing} ended={showPrevious} />
+            </div>
             <img
               src="/assets/roobet.png"
               alt="Roobet"
@@ -308,7 +330,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-w-4xl mx-auto">
           <StatCard
             label="Total Weighted Wager"
-            value={formatMoney(totalWagered)}
+            value={<CountUp value={totalWagered} format={formatMoney} />}
             icon={<TrendingUp className="h-5 w-5" />}
             tone="primary"
           />
@@ -577,6 +599,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                             wagered={formatMoney(getEntryWagered(entries[0]))}
                             prize={prizeLabel(1)}
                             fallback="/assets/roobet-icon.png"
+                            {...liveProps(entries[0])}
                           />
                         )}
                         <div className="grid grid-cols-2 gap-3">
@@ -589,6 +612,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               wagered={formatMoney(getEntryWagered(entries[1]))}
                               prize={prizeLabel(2)}
                               fallback="/assets/roobet-icon.png"
+                              {...liveProps(entries[1])}
                             />
                           )}
                           {entries[2] && (
@@ -600,6 +624,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               wagered={formatMoney(getEntryWagered(entries[2]))}
                               prize={prizeLabel(3)}
                               fallback="/assets/roobet-icon.png"
+                              {...liveProps(entries[2])}
                             />
                           )}
                         </div>
@@ -616,6 +641,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               wagered={formatMoney(getEntryWagered(entries[1]))}
                               prize={prizeLabel(2)}
                               fallback="/assets/roobet-icon.png"
+                              {...liveProps(entries[1])}
                             />
                           </div>
                         )}
@@ -629,6 +655,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               wagered={formatMoney(getEntryWagered(entries[0]))}
                               prize={prizeLabel(1)}
                               fallback="/assets/roobet-icon.png"
+                              {...liveProps(entries[0])}
                             />
                           </div>
                         )}
@@ -642,6 +669,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               wagered={formatMoney(getEntryWagered(entries[2]))}
                               prize={prizeLabel(3)}
                               fallback="/assets/roobet-icon.png"
+                              {...liveProps(entries[2])}
                             />
                           </div>
                         )}
@@ -672,11 +700,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                       return (
                         <div className="space-y-2">
                           {matches.map((entry) => {
-                            // Use reference equality against the same `entries` array `entry`
-                            // came from — getEntryId() falls back to Math.random() when an
-                            // entry has neither userId nor id, so comparing ids here would
-                            // compare two different random numbers and never match, always
-                            // yielding rank 0 ("#0") and a "TBD" prize.
+                            // Reference equality against `entries` is the cheapest exact rank lookup.
                             const rank = entries.indexOf(entry) + 1
                             return (
                               <div key={getEntryId(entry)} className="flex items-center justify-between rounded-xl bg-primary/5 border border-primary/20 px-4 py-3">
@@ -717,6 +741,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               wagered={formatMoney(getEntryWagered(entry))}
                               prize={prizeLabel(idx + 4)}
                               fallback="/assets/roobet-icon.png"
+                              {...liveProps(entry)}
                             />
                           ))}
                         </div>

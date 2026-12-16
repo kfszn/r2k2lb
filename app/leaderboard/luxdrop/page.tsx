@@ -14,6 +14,9 @@ import {
   TableHeader,
   PrizePool,
 } from '@/components/leaderboard/leaderboard-ui'
+import { CountUp, LiveStatus, useLivePoll, useRankMovement } from '@/components/leaderboard/live'
+
+const LIVE_REFRESH_MS = 60_000
 import {
   CURRENT_LUXDROP_PERIOD,
   LUXDROP_PREVIOUS_PERIODS,
@@ -80,7 +83,7 @@ function normalizeEntries(raw: unknown): LuxDropEntry[] {
 }
 
 function getEntryId(e: LuxDropEntry): string {
-  return String(e.userId ?? e.id ?? Math.random())
+  return String(e.userId ?? e.id ?? getEntryName(e))
 }
 function getEntryName(e: LuxDropEntry): string {
   return e.username ?? e.name ?? 'Unknown'
@@ -101,6 +104,8 @@ export default function LuxdropLeaderboard() {
   const [error, setError] = useState<string | null>(null)
   const [timeRemaining, setTimeRemaining] = useState<string>('')
   const [searchQuery, setSearchQuery] = useState<string>('')
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
 
   const showPrevious = selectedPeriod !== 'current'
   const activePeriodConfig = PREVIOUS_PERIODS.find(p => p.label === selectedPeriod) ?? null
@@ -115,10 +120,14 @@ export default function LuxdropLeaderboard() {
   // ---------------------------------------------------------------------------
   // Fetch
   // ---------------------------------------------------------------------------
-  const loadLeaderboard = async (period: string) => {
-    setLoading(true)
-    setError(null)
-    setSearchQuery('')
+  const loadLeaderboard = async (period: string, { silent = false } = {}) => {
+    if (silent) {
+      setRefreshing(true)
+    } else {
+      setLoading(true)
+      setError(null)
+      setSearchQuery('')
+    }
     try {
       const found = period !== 'current' ? PREVIOUS_PERIODS.find(p => p.label === period) : null
       const startDate = found ? found.start_at : CURRENT_START
@@ -130,21 +139,35 @@ export default function LuxdropLeaderboard() {
       )
       const json = await res.json()
       if (!res.ok) {
-        setError(`${json.error ?? 'Failed to load leaderboard'}${json.detail ? ` — ${json.detail}` : ''}`)
+        // A failed background refresh keeps the last good board on screen.
+        if (!silent) setError(`${json.error ?? 'Failed to load leaderboard'}${json.detail ? ` — ${json.detail}` : ''}`)
         return
       }
       setEntries(normalizeEntries(json))
+      setUpdatedAt(new Date())
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error'
-      setError(`Failed to fetch leaderboard — ${msg}`)
+      if (!silent) setError(`Failed to fetch leaderboard — ${msg}`)
     } finally {
       setLoading(false)
+      setRefreshing(false)
     }
   }
 
   useEffect(() => {
     loadLeaderboard('current')
   }, [])
+
+  useLivePoll(() => loadLeaderboard('current', { silent: true }), LIVE_REFRESH_MS, !showPrevious && !error)
+
+  const { movement, bumped } = useRankMovement(
+    showPrevious ? [] : entries.map((e) => ({ id: getEntryName(e), value: getEntryWagered(e) })),
+    selectedPeriod
+  )
+  const liveProps = (entry: LuxDropEntry) => {
+    const id = getEntryName(entry)
+    return { movement: movement.get(id), bumped: bumped.has(id) }
+  }
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -224,9 +247,9 @@ export default function LuxdropLeaderboard() {
       <section className="relative overflow-hidden py-16">
         <div className="container mx-auto px-4">
           <div className="max-w-4xl mx-auto text-center space-y-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/5 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-primary animate-fade-in-up">
-              Live Competition
-            </span>
+            <div className="animate-fade-in-up">
+              <LiveStatus updatedAt={updatedAt} refreshing={refreshing} ended={showPrevious} />
+            </div>
             <img
               src="/assets/luxdrop.png"
               alt="LuxDrop"
@@ -289,7 +312,7 @@ export default function LuxdropLeaderboard() {
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 max-w-4xl mx-auto">
           <StatCard
             label="Total Wagered"
-            value={formatMoney(totalWagered)}
+            value={<CountUp value={totalWagered} format={formatMoney} />}
             icon={<TrendingUp className="h-5 w-5" />}
             tone="primary"
           />
@@ -568,6 +591,7 @@ export default function LuxdropLeaderboard() {
                         wagered={formatMoney(getEntryWagered(entries[0]))}
                         prize={prizeLabel(1)}
                         fallback="/assets/luxdrop-icon.png"
+                        {...liveProps(entries[0])}
                       />
                     )}
                     <div className="grid grid-cols-2 gap-3">
@@ -580,6 +604,7 @@ export default function LuxdropLeaderboard() {
                           wagered={formatMoney(getEntryWagered(entries[1]))}
                           prize={prizeLabel(2)}
                           fallback="/assets/luxdrop-icon.png"
+                          {...liveProps(entries[1])}
                         />
                       )}
                       {entries[2] && (
@@ -591,6 +616,7 @@ export default function LuxdropLeaderboard() {
                           wagered={formatMoney(getEntryWagered(entries[2]))}
                           prize={prizeLabel(3)}
                           fallback="/assets/luxdrop-icon.png"
+                          {...liveProps(entries[2])}
                         />
                       )}
                     </div>
@@ -608,6 +634,7 @@ export default function LuxdropLeaderboard() {
                           wagered={formatMoney(getEntryWagered(entries[1]))}
                           prize={prizeLabel(2)}
                           fallback="/assets/luxdrop-icon.png"
+                          {...liveProps(entries[1])}
                         />
                       </div>
                     )}
@@ -621,6 +648,7 @@ export default function LuxdropLeaderboard() {
                           wagered={formatMoney(getEntryWagered(entries[0]))}
                           prize={prizeLabel(1)}
                           fallback="/assets/luxdrop-icon.png"
+                          {...liveProps(entries[0])}
                         />
                       </div>
                     )}
@@ -634,6 +662,7 @@ export default function LuxdropLeaderboard() {
                           wagered={formatMoney(getEntryWagered(entries[2]))}
                           prize={prizeLabel(3)}
                           fallback="/assets/luxdrop-icon.png"
+                          {...liveProps(entries[2])}
                         />
                       </div>
                     )}
@@ -707,6 +736,7 @@ export default function LuxdropLeaderboard() {
                           wagered={formatMoney(getEntryWagered(entry))}
                           prize={prizeLabel(idx + 4)}
                           fallback="/assets/luxdrop-icon.png"
+                          {...liveProps(entry)}
                         />
                       ))}
                     </div>
