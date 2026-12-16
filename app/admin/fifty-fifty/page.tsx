@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from 'react'
+import useSWR from 'swr'
 import { Header } from '@/components/header'
 import { GiveawayCounter } from '@/components/giveaway-counter'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,22 +11,54 @@ import { FiftyFiftyManager } from '@/components/admin/fifty-fifty-manager'
 import { ArrowLeft, Lock, Ticket } from 'lucide-react'
 import Link from 'next/link'
 
-const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'admin123'
+type SessionResponse = { session: { role: string; username: string } | null }
+
+const fetchSession = async (url: string): Promise<SessionResponse> => {
+  const res = await fetch(url)
+  if (!res.ok) return { session: null }
+  return res.json()
+}
 
 export default function AdminFiftyFiftyPage() {
-  const [isAuthorized, setIsAuthorized] = useState(false)
+  const { data, isLoading, mutate } = useSWR('/api/admin/session', fetchSession, {
+    revalidateOnFocus: false,
+  })
   const [passwordInput, setPasswordInput] = useState('')
   const [passwordError, setPasswordError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  const handlePasswordSubmit = (e: React.FormEvent) => {
+  const isAuthorized = Boolean(data?.session)
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (passwordInput === ADMIN_PASSWORD) {
-      setIsAuthorized(true)
+    setSubmitting(true)
+    try {
+      const res = await fetch('/api/admin/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'owner', password: passwordInput }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setPasswordError(json.error || 'Incorrect password')
+        setPasswordInput('')
+        return
+      }
       setPasswordError('')
-    } else {
-      setPasswordError('Incorrect password')
       setPasswordInput('')
+      await mutate(json as SessionResponse, { revalidate: false })
+    } finally {
+      setSubmitting(false)
     }
+  }
+
+  if (isLoading) {
+    return (
+      <main className="min-h-screen bg-background">
+        <GiveawayCounter />
+        <Header />
+      </main>
+    )
   }
 
   if (!isAuthorized) {
@@ -48,13 +81,16 @@ export default function AdminFiftyFiftyPage() {
                   <Input
                     type="password"
                     placeholder="Enter password"
+                    aria-label="Admin password"
                     value={passwordInput}
                     onChange={(e) => { setPasswordInput(e.target.value); setPasswordError('') }}
                     autoFocus
                   />
                   {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
                 </div>
-                <Button type="submit" className="w-full">Unlock Admin Panel</Button>
+                <Button type="submit" className="w-full" disabled={submitting || !passwordInput}>
+                  {submitting ? 'Checking...' : 'Unlock Admin Panel'}
+                </Button>
               </form>
             </CardContent>
           </Card>
