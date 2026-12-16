@@ -1,11 +1,9 @@
 import 'server-only'
-import { addToQueue, getNowPlaying, getSupabaseAdmin, playerControl } from './client'
+import { getSupabaseAdmin, playOnDevice } from './client'
 
-// Spotify's own queue cannot be edited by apps, so the site keeps the request queue and
-// hands Spotify one song shortly before the current track ends.
-const PUSH_LEAD_MS = 25_000
-const PUSH_LOCK_MS = 20_000
-const SENT_STALE_MS = 15 * 60_000
+// The admin page is the player (Spotify Web Playback SDK). The site keeps the queue and
+// plays one request at a time on that browser device, never touching the Spotify app's queue.
+const ADVANCE_LOCK_MS = 3_000
 
 export const MAX_PENDING = 30
 export const COUNTED_STATUSES = ['queued', 'pending', 'sent', 'playing', 'played']
@@ -18,113 +16,102 @@ export interface QueueItem {
   artists: string
   albumArt: string | null
   durationMs: number | null
-  status: 'pending' | 'sent'
 }
 
-export type NowPlaying = Awaited<ReturnType<typeof getNowPlaying>>
+export interface CurrentItem extends QueueItem {
+  startedAt: string | null
+}
+
+const COLUMNS = 'id, kick_username, track_uri, track_name, artists, album_art, duration_ms, sent_at'
+
+function toItem(r: Record<string, any>): CurrentItem {
+  return {
+    id: r.id,
+    kickUsername: r.kick_username,
+    trackUri: r.track_uri,
+    name: r.track_name,
+    artists: r.artists,
+    albumArt: r.album_art,
+    durationMs: r.duration_ms,
+    startedAt: r.sent_at ?? null,
+  }
+}
 
 export async function getQueue(): Promise<QueueItem[]> {
   const { data } = await getSupabaseAdmin()
     .from('song_requests')
-    .select('id, kick_username, track_uri, track_name, artists, album_art, duration_ms, status, position, created_at')
-    .in('status', ['pending', 'sent'])
+    .select(COLUMNS)
+    .eq('status', 'pending')
     .order('position', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true })
 
-  return (data ?? [])
-    .sort((a, b) => (a.status === 'sent' ? 0 : 1) - (b.status === 'sent' ? 0 : 1))
-    .map((r) => ({
-      id: r.id,
-      kickUsername: r.kick_username,
-      trackUri: r.track_uri,
-      name: r.track_name,
-      artists: r.artists,
-      albumArt: r.album_art,
-      durationMs: r.duration_ms,
-      status: r.status,
-    }))
+  return (data ?? []).map((r) => {
+    const { startedAt: _startedAt, ...item } = toItem(r)
+    return item
+  })
 }
 
-/** Sends the next pending request to Spotify. Returns false if nothing was sent. */
-export async function pushNext(lockMs = PUSH_LOCK_MS): Promise<boolean> {
+export async function getCurrent(): Promise<CurrentItem | null> {
+  const { data } = await getSupabaseAdmin()
+    .from('song_requests')
+    .select(COLUMNS)
+    .eq('status', 'playing')
+    .order('sent_at', { ascending: false, nullsFirst: false })
+    .limit(1)
+    .maybeSingle()
+  return data ? toItem(data) : null
+}
+
+/**
+ * Finishes the current request and plays the next one on the admin player device.
+ * Returns the new current request, or null when the queue is empty.
+ */
+export async function advance(deviceId: string, { skip = false } = {}): Promise<CurrentItem | null> {
   const supabase = getSupabaseAdmin()
   const now = new Date()
-  const cutoff = new Date(now.getTime() - lockMs).toISOString()
+  const cutoff = new Date(now.getTime() - ADVANCE_LOCK_MS).toISOString()
 
+  // Guards against two triggers (track end + button press) advancing twice.
   const { data: lock } = await supabase
     .from('spotify_auth')
     .update({ last_push_at: now.toISOString() })
     .eq('id', 1)
     .or(`last_push_at.is.null,last_push_at.lt.${cutoff}`)
     .select('id')
-  if (!lock?.length) return false
+  if (!lock?.length) return getCurrent()
+
+  await supabase
+    .from('song_requests')
+    .update({ status: skip ? 'skipped' : 'played' })
+    .in('status', ['playing', 'sent'])
 
   const { data: next } = await supabase
     .from('song_requests')
-    .select('id, track_uri')
+    .select('id')
     .eq('status', 'pending')
     .order('position', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true })
     .limit(1)
     .maybeSingle()
-  if (!next?.track_uri) return false
+  if (!next) return null
 
   const { data: claimed } = await supabase
     .from('song_requests')
-    .update({ status: 'sent', sent_at: now.toISOString() })
+    .update({ status: 'playing', sent_at: now.toISOString() })
     .eq('id', next.id)
     .eq('status', 'pending')
-    .select('id')
-  if (!claimed?.length) return false
+    .select(COLUMNS)
+  const row = claimed?.[0]
+  if (!row) return null
 
   try {
-    await addToQueue(next.track_uri)
+    await playOnDevice(row.track_uri, deviceId)
   } catch (error) {
-    await supabase.from('song_requests').update({ status: 'pending', sent_at: null }).eq('id', next.id)
+    await supabase.from('song_requests').update({ status: 'pending', sent_at: null }).eq('id', row.id)
+    await supabase.from('spotify_auth').update({ last_push_at: null }).eq('id', 1)
     throw error
   }
-  return true
-}
-
-/** Tracks which request is playing and feeds Spotify the next one near the end of a song. */
-export async function syncQueue(): Promise<NowPlaying> {
-  const nowPlaying = await getNowPlaying()
-  if (!nowPlaying) return null
-
-  const supabase = getSupabaseAdmin()
-  const { data } = await supabase.from('song_requests').select('id, track_uri, status, sent_at').in('status', ['sent', 'playing'])
-  const rows = data ?? []
-
-  const current = rows.find((r) => r.track_uri === nowPlaying.uri)
-  const staleBefore = Date.now() - SENT_STALE_MS
-  const finished = rows.filter(
-    (r) =>
-      r.id !== current?.id &&
-      (r.status === 'playing' || (r.status === 'sent' && r.sent_at && new Date(r.sent_at).getTime() < staleBefore)),
-  )
-
-  if (finished.length) {
-    await supabase.from('song_requests').update({ status: 'played' }).in('id', finished.map((r) => r.id))
-  }
-  if (current?.status === 'sent') {
-    await supabase.from('song_requests').update({ status: 'playing' }).eq('id', current.id)
-  }
-
-  const waitingInSpotify = rows.some((r) => r.status === 'sent' && r.id !== current?.id && !finished.includes(r))
-  const remainingMs = nowPlaying.durationMs - nowPlaying.progressMs
-  if (!waitingInSpotify && nowPlaying.isPlaying && remainingMs <= PUSH_LEAD_MS) {
-    await pushNext().catch(() => false)
-  }
-  return nowPlaying
-}
-
-/** Skips the current song, making sure the next request is what plays after it. */
-export async function skipCurrent() {
-  const supabase = getSupabaseAdmin()
-  const { data: sent } = await supabase.from('song_requests').select('id').eq('status', 'sent').limit(1)
-  if (!sent?.length) await pushNext(0)
-  await playerControl('next')
-  await supabase.from('song_requests').update({ status: 'skipped' }).eq('status', 'playing')
+  return toItem(row)
 }
 
 export async function reorderPending(id: string, move: 'up' | 'down' | 'top') {

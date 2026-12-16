@@ -1,7 +1,11 @@
 import 'server-only'
 import { createClient } from '@supabase/supabase-js'
 
+// streaming + user-read-email + user-read-private are required by the Web Playback SDK.
 export const SPOTIFY_SCOPES = [
+  'streaming',
+  'user-read-email',
+  'user-read-private',
   'user-modify-playback-state',
   'user-read-playback-state',
   'user-read-currently-playing',
@@ -91,7 +95,7 @@ async function refreshAccessToken(refreshToken: string) {
   return body.access_token
 }
 
-async function getAccessToken() {
+export async function getAccessToken() {
   const row = await loadSpotifyAuth()
   if (!row?.refresh_token) return null
   const expiresAt = row.expires_at ? new Date(row.expires_at).getTime() : 0
@@ -144,30 +148,15 @@ export async function findTrack(query: string): Promise<SpotifyTrack | null> {
   return item ? toTrack(item) : null
 }
 
-export async function addToQueue(uri: string) {
-  const res = await spotifyFetch(`/me/player/queue?${new URLSearchParams({ uri })}`, { method: 'POST' })
+/** Plays a single track on one specific device (the admin page player), replacing what it was playing. */
+export async function playOnDevice(uri: string, deviceId: string) {
+  const res = await spotifyFetch(`/me/player/play?${new URLSearchParams({ device_id: deviceId })}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ uris: [uri] }),
+  })
   if (res.ok) return
   if (res.status === 404) throw new SpotifyError('no_device')
   if (res.status === 403) throw new SpotifyError('not_premium')
   throw new SpotifyError('api_error')
-}
-
-export async function playerControl(action: 'pause' | 'play' | 'next') {
-  const res = await spotifyFetch(`/me/player/${action}`, { method: action === 'next' ? 'POST' : 'PUT' })
-  if (res.ok) return
-  if (res.status === 404) throw new SpotifyError('no_device')
-  if (res.status === 403) throw new SpotifyError('not_premium')
-  throw new SpotifyError('api_error')
-}
-
-export async function getNowPlaying(): Promise<(SpotifyTrack & { progressMs: number; isPlaying: boolean }) | null> {
-  try {
-    const res = await spotifyFetch('/me/player/currently-playing')
-    if (res.status === 204 || !res.ok) return null
-    const body = await res.json()
-    if (!body?.item || body.currently_playing_type !== 'track') return null
-    return { ...toTrack(body.item), progressMs: body.progress_ms ?? 0, isPlaying: Boolean(body.is_playing) }
-  } catch {
-    return null
-  }
 }

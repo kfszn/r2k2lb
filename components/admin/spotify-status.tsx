@@ -42,7 +42,7 @@ const ERROR_TEXT: Record<string, string> = {
 const FAILURE_TEXT: Record<string, string> = {
   not_found: 'not found',
   too_long: 'too long',
-  no_device: 'no active device',
+  no_device: 'player off',
   not_premium: 'rejected',
   not_connected: 'not connected',
   api_error: 'Spotify error',
@@ -133,7 +133,7 @@ export function SpotifyStatus() {
           )}
         </div>
         <CardDescription className="text-xs leading-relaxed">
-          {'Chat types !song <name or Spotify link> and it joins the queue below. Spotify must be open and playing on a device. Limits: 1 song per person every 3 min, songs under 8 min, no repeats within 30 min, 30 songs waiting max.'}
+          {'Chat types !song <name or Spotify link> and it joins the queue below. Songs play from the player on this page, not your Spotify app. Limits: 1 song per person every 3 min, songs under 8 min, no repeats within 30 min, 30 songs waiting max.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
