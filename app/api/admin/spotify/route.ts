@@ -21,7 +21,6 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     configured: Boolean(getSpotifyCredentials()),
     connected: Boolean(row?.refresh_token),
-    account: row?.account_name ?? null,
     requestsEnabled: row?.requests_enabled ?? true,
     updatedAt: row?.updated_at ?? null,
     recent: recent ?? [],

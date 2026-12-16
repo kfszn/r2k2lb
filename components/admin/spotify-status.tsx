@@ -24,7 +24,6 @@ interface SongRequestRow {
 interface SpotifyStatusData {
   configured: boolean;
   connected: boolean;
-  account: string | null;
   requestsEnabled: boolean;
   recent: SongRequestRow[];
 }
@@ -124,7 +123,7 @@ export function SpotifyStatus() {
           ) : data?.connected ? (
             <Badge variant="secondary" className="gap-1.5">
               <CheckCircle2 className="h-3.5 w-3.5 text-primary" />
-              Connected{data.account ? ` as ${data.account}` : ''}
+              Connected
             </Badge>
           ) : (
             <Badge variant="destructive" className="gap-1.5">
