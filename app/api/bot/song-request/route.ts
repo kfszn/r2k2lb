@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { SpotifyError, findTrack, getSupabaseAdmin, loadSpotifyAuth } from '@/lib/spotify/client'
-import { COUNTED_STATUSES, MAX_PENDING, syncQueue } from '@/lib/spotify/queue'
+import { COUNTED_STATUSES, MAX_PENDING } from '@/lib/spotify/queue'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,7 +21,7 @@ function reply(success: boolean, message: string, status = 200, extra: Record<st
   return NextResponse.json({ success, message, ...extra }, { status })
 }
 
-// Called by the Kick chat bot for !song <name or Spotify link>. Adds to the site queue, which feeds Spotify one song at a time.
+// Called by the Kick chat bot for !song <name or Spotify link>. Adds to the site queue; the admin page player plays it.
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null
   if (!body) return reply(false, 'Invalid JSON body.', 400)
@@ -101,7 +101,6 @@ export async function POST(req: Request) {
   const { error: insertError } = await log({ status: 'pending', position: Date.now(), ...trackFields })
   if (insertError) return reply(false, ERROR_MESSAGES.api_error)
 
-  await syncQueue().catch(() => null)
   return reply(true, `@${kickUsername} added ${track.name} by ${track.artists} to the queue (#${(waiting ?? 0) + 1})`, 200, {
     track,
   })

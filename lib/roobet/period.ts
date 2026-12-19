@@ -23,11 +23,13 @@ export const ROOBET_PERIOD_DAYS = 7
 // of the next two 4-week cycles:
 //   9:  November I  — first period of the new 60-day deal, Sun Nov 1 → Tue Nov 3.
 //   12: November IV — last week of the November cycle (+1).
-//   16: December IV — last week of the December cycle (+1).
+//   16: December IV — last week of the December cycle. Extended to end with
+//       the Roobet deal on Tue Dec 29, 6pm ET (Wed Dec 16 → Tue Dec 29) pending
+//       a renewal decision; shorten this back if the deal is renewed.
 export const ROOBET_PERIOD_EXTRA_DAYS: Readonly<Record<number, number>> = {
   9: 2,
   12: 1,
-  16: 1,
+  16: 6,
 }
 
 function periodLengthDays(index: number): number {

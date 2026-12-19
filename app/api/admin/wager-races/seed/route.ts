@@ -1,9 +1,11 @@
-'use server'
-
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
+import { getAdminSession } from '@/lib/staff-auth'
 
-export async function POST() {
+export async function POST(req: NextRequest) {
+  if (getAdminSession(req)?.role !== 'owner') {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
   try {
     const supabase = await createClient()
 

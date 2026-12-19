@@ -1,7 +1,14 @@
 import { createClient } from '@/lib/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
+import { getAdminSession } from '@/lib/staff-auth'
+
+function unauthorized() {
+  return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+}
 
 export async function POST(req: NextRequest) {
+  if (!getAdminSession(req)) return unauthorized()
+
   try {
     const { raceId, wagerAmount } = await req.json()
 
@@ -12,7 +19,7 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Get current race
     const { data: race, error: raceError } = await supabase
@@ -74,6 +81,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  if (!getAdminSession(req)) return unauthorized()
+
   try {
     const { searchParams } = new URL(req.url)
     const raceId = searchParams.get('raceId')
@@ -85,7 +94,7 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Get race details
     const { data: race, error: raceError } = await supabase

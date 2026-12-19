@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { Crown, Medal, Trophy } from 'lucide-react'
+import { MovementBadge, type Movement } from './live'
 
 // ---------------------------------------------------------------------------
 // Animated futuristic backdrop — fixed, non-interactive
@@ -168,6 +169,9 @@ export function PodiumCard({
   prize,
   fallback,
   size = 'md',
+  movement,
+  bumped = false,
+  gap,
 }: {
   rank: 1 | 2 | 3
   name: string
@@ -176,6 +180,10 @@ export function PodiumCard({
   prize: ReactNode
   fallback: string
   size?: 'sm' | 'md' | 'lg'
+  movement?: Movement
+  bumped?: boolean
+  share?: number
+  gap?: string
 }) {
   const [imgError, setImgError] = useState(false)
   const tier = TIER[rank]
@@ -218,10 +226,15 @@ export function PodiumCard({
           )}
         </div>
 
-        <p className={`w-full truncate font-bold text-foreground ${size === 'lg' ? 'text-xl' : 'text-sm'}`}>{name}</p>
+        <div className="flex w-full min-w-0 items-center justify-center gap-2">
+          <p className={`truncate font-bold text-foreground ${size === 'lg' ? 'text-xl' : 'text-sm'}`}>{name}</p>
+          <MovementBadge movement={movement} />
+        </div>
 
         <div className="w-full space-y-1.5">
-          <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5 text-xs">
+          <div
+            className={`flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5 text-xs ${bumped ? 'lb-bump' : ''}`}
+          >
             <span className="text-muted-foreground">Wagered</span>
             <span className="font-mono font-semibold tabular-nums text-foreground">{wagered}</span>
           </div>
@@ -229,6 +242,9 @@ export function PodiumCard({
             <span className="opacity-80">Prize</span>
             <span className={`font-bold ${size === 'lg' ? 'text-base' : ''}`}>{prize}</span>
           </div>
+          {gap && (
+            <p className={`pt-0.5 font-mono text-[11px] ${isFirst ? 'text-primary' : 'text-muted-foreground'}`}>{gap}</p>
+          )}
         </div>
       </div>
     </div>
@@ -245,6 +261,10 @@ export function PlayerRow({
   wagered,
   prize,
   fallback,
+  movement,
+  bumped = false,
+  share,
+  gap,
 }: {
   rank: number
   name: string
@@ -252,11 +272,24 @@ export function PlayerRow({
   wagered: string
   prize: ReactNode
   fallback: string
+  movement?: Movement
+  bumped?: boolean
+  share?: number
+  gap?: string
 }) {
   const [imgError, setImgError] = useState(false)
   const hasRealAvatar = Boolean(avatar) && !imgError
   return (
-    <div className="group relative grid grid-cols-[56px_1fr_130px_100px] items-center px-4 py-3 transition-colors hover:bg-primary/5">
+    <div
+      className={`group relative grid grid-cols-[56px_1fr_130px_100px] items-center px-4 py-3 transition-colors hover:bg-primary/5 ${bumped ? 'lb-bump' : ''}`}
+    >
+      {share !== undefined && (
+        <div
+          aria-hidden
+          className="lb-share pointer-events-none absolute inset-y-0 left-0 bg-gradient-to-r from-primary/15 to-primary/0 transition-[width] duration-1000 ease-out"
+          style={{ width: `${Math.max(2, Math.min(100, share * 100))}%` }}
+        />
+      )}
       {/* hover accent line */}
       <div className="absolute left-0 top-0 h-full w-0.5 origin-top scale-y-0 bg-primary transition-transform duration-200 group-hover:scale-y-100" />
       <div className="flex items-center">
@@ -278,9 +311,15 @@ export function PlayerRow({
             </div>
           )}
         </div>
-        <p className="truncate text-sm font-semibold">{name}</p>
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="truncate text-sm font-semibold">{name}</p>
+            <MovementBadge movement={movement} />
+          </div>
+          {gap && <p className="truncate font-mono text-[11px] text-muted-foreground">{gap}</p>}
+        </div>
       </div>
-      <p className="text-right font-mono text-sm font-semibold tabular-nums text-foreground">{wagered}</p>
+      <p className="relative text-right font-mono text-sm font-semibold tabular-nums text-foreground">{wagered}</p>
       <p className="text-right font-mono text-sm font-bold tabular-nums text-accent">{prize}</p>
     </div>
   )

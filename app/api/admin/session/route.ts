@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { createHash, timingSafeEqual } from 'crypto'
 import { createClient } from '@supabase/supabase-js'
 import { ADMIN_SESSION_COOKIE, createSessionToken, getAdminSession, verifyPassword } from '@/lib/staff-auth'
+
+function passwordsMatch(input: string, expected: string) {
+  const a = createHash('sha256').update(input).digest()
+  const b = createHash('sha256').update(expected).digest()
+  return timingSafeEqual(a, b)
+}
 
 function getSupabase() {
   return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
@@ -57,8 +64,11 @@ export async function POST(request: NextRequest) {
 
   // Owner login — the single shared admin password
   const password = String(body.password ?? '')
-  const adminPassword = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'admin123'
-  if (password !== adminPassword) {
+  const adminPassword = process.env.ADMIN_PASSWORD
+  if (!adminPassword) {
+    return NextResponse.json({ error: 'Admin login is not configured.' }, { status: 503 })
+  }
+  if (!passwordsMatch(password, adminPassword)) {
     return NextResponse.json({ error: 'Incorrect password' }, { status: 401 })
   }
 

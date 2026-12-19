@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
+import { LiveStatus, MovementBadge, useLivePoll, useRankMovement } from '@/components/leaderboard/live'
 import { RefreshCw, Trophy, Zap, DollarSign } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -60,34 +61,35 @@ export function DynamicRaceTrack({
         if (onPlayersUpdate) {
           onPlayersUpdate(slicedPlayers.map((p: LeaderboardEntry) => ({ name: p.name, wagered: p.wagered })))
         }
-      } else {
+      } else if (!hasData.current) {
+        // Once the track has data, a failed background poll keeps it on screen.
         setError(data.error || 'Failed to load leaderboard')
       }
     } catch {
-      setError('Failed to fetch leaderboard data')
+      if (!hasData.current) setError('Failed to fetch leaderboard data')
     } finally {
       setLoading(false)
       setIsRefreshing(false)
     }
   }
 
+  const hasData = useRef(false)
+  hasData.current = players.length > 0
+
   useEffect(() => {
     fetchLeaderboard()
   }, [showPrevious, showTop, platform, startDate])
 
-  useEffect(() => {
-    if (autoRefresh <= 0) return
-
-    const interval = setInterval(() => {
-      fetchLeaderboard()
-    }, autoRefresh)
-
-    return () => clearInterval(interval)
-  }, [autoRefresh, platform, fetchLeaderboard])
+  useLivePoll(fetchLeaderboard, autoRefresh, autoRefresh > 0 && !showPrevious)
 
   const sortedPlayers = useMemo(() => {
     return [...players].sort((a, b) => (b.wagered || 0) - (a.wagered || 0))
   }, [players])
+
+  const { movement, bumped } = useRankMovement(
+    sortedPlayers.map((p) => ({ id: `${p.userId}-${p.name}`, value: p.wagered || 0 })),
+    showPrevious ? 'previous' : 'current'
+  )
 
   const colors = [
     { bg: 'bg-blue-500', text: 'text-blue-500', light: 'bg-blue-500/20' },
@@ -154,21 +156,17 @@ export function DynamicRaceTrack({
               Target: ${targetWager.toLocaleString()}.00 • Platform: {platform.charAt(0).toUpperCase() + platform.slice(1)}
             </p>
           </div>
-          <div className="text-right">
+          <div className="flex items-center gap-2">
+            <LiveStatus updatedAt={lastUpdated} refreshing={isRefreshing} ended={showPrevious} />
             <Button
               onClick={fetchLeaderboard}
               disabled={isRefreshing}
               variant="ghost"
               size="sm"
-              className="mb-2"
+              aria-label="Refresh race"
             >
               <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             </Button>
-            {lastUpdated && (
-              <p className="text-xs text-muted-foreground">
-                Last updated: {lastUpdated.toLocaleTimeString()}
-              </p>
-            )}
           </div>
         </div>
 
@@ -187,10 +185,11 @@ export function DynamicRaceTrack({
               const color = colors[index % colors.length]
               const isFirstPlace = index === 0
               const isFinished = progressPercent >= 100
+              const playerKey = `${player.userId}-${player.name}`
 
               return (
-                <div key={`${player.userId}-${player.name}`} className="group">
-                  <div className={`flex items-center justify-between mb-2 p-3 rounded-lg ${color.light} border ${isFirstPlace ? 'border-primary/50' : 'border-secondary'} transition-all duration-300`}>
+                <div key={playerKey} className="group">
+                  <div className={`flex items-center justify-between mb-2 p-3 rounded-lg ${color.light} border ${isFirstPlace ? 'border-primary/50' : 'border-secondary'} transition-all duration-300 ${bumped.has(playerKey) ? 'lb-bump' : ''}`}>
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <div className={`flex-shrink-0 h-8 w-8 rounded-full ${color.bg} flex items-center justify-center`}>
                         <span className="text-xs font-bold text-white">{index + 1}</span>
@@ -205,6 +204,7 @@ export function DynamicRaceTrack({
                             />
                           )}
                           <p className="text-sm font-bold truncate">{maskName(player.name)}</p>
+                          <MovementBadge movement={movement.get(playerKey)} />
                           {isFinished && (
                             <Trophy className="h-4 w-4 text-yellow-500 flex-shrink-0 animate-bounce" />
                           )}
