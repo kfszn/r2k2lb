@@ -19,6 +19,7 @@ import {
   normalizeRoobetEntries,
   getEntryName,
   getEntryWagered,
+  getEntryRawWagered,
   sortByWeightedWager,
   type RoobetLeaderboardEntry,
 } from '@/lib/roobet/rank'
@@ -611,6 +612,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                             name={maskName(getEntryName(entries[0]))}
                             avatar={getAvatarUrl(getEntryAvatar(entries[0]))}
                             wagered={formatMoney(getEntryWagered(entries[0]))}
+                            rawWagered={formatMoney(getEntryRawWagered(entries[0]))}
                             prize={prizeLabel(1)}
                             fallback="/assets/roobet-icon.png"
                             {...liveProps(entries[0])}
@@ -624,6 +626,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               name={maskName(getEntryName(entries[1]))}
                               avatar={getAvatarUrl(getEntryAvatar(entries[1]))}
                               wagered={formatMoney(getEntryWagered(entries[1]))}
+                              rawWagered={formatMoney(getEntryRawWagered(entries[1]))}
                               prize={prizeLabel(2)}
                               fallback="/assets/roobet-icon.png"
                               {...liveProps(entries[1])}
@@ -636,6 +639,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               name={maskName(getEntryName(entries[2]))}
                               avatar={getAvatarUrl(getEntryAvatar(entries[2]))}
                               wagered={formatMoney(getEntryWagered(entries[2]))}
+                              rawWagered={formatMoney(getEntryRawWagered(entries[2]))}
                               prize={prizeLabel(3)}
                               fallback="/assets/roobet-icon.png"
                               {...liveProps(entries[2])}
@@ -653,6 +657,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               name={maskName(getEntryName(entries[1]))}
                               avatar={getAvatarUrl(getEntryAvatar(entries[1]))}
                               wagered={formatMoney(getEntryWagered(entries[1]))}
+                              rawWagered={formatMoney(getEntryRawWagered(entries[1]))}
                               prize={prizeLabel(2)}
                               fallback="/assets/roobet-icon.png"
                               {...liveProps(entries[1])}
@@ -667,6 +672,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               name={maskName(getEntryName(entries[0]))}
                               avatar={getAvatarUrl(getEntryAvatar(entries[0]))}
                               wagered={formatMoney(getEntryWagered(entries[0]))}
+                            rawWagered={formatMoney(getEntryRawWagered(entries[0]))}
                               prize={prizeLabel(1)}
                               fallback="/assets/roobet-icon.png"
                               {...liveProps(entries[0])}
@@ -681,6 +687,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               name={maskName(getEntryName(entries[2]))}
                               avatar={getAvatarUrl(getEntryAvatar(entries[2]))}
                               wagered={formatMoney(getEntryWagered(entries[2]))}
+                              rawWagered={formatMoney(getEntryRawWagered(entries[2]))}
                               prize={prizeLabel(3)}
                               fallback="/assets/roobet-icon.png"
                               {...liveProps(entries[2])}
@@ -729,6 +736,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                                   <div className="text-right">
                                     <p className="text-xs text-muted-foreground">Weighted Wager</p>
                                     <p className="font-bold text-foreground">{formatMoney(getEntryWagered(entry))}</p>
+                                    <p className="font-sans text-[11px] italic text-muted-foreground">{formatMoney(getEntryRawWagered(entry))} raw</p>
                                   </div>
                                   <div className="text-right">
                                     <p className="text-xs text-muted-foreground">Prize</p>
@@ -753,6 +761,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                               name={maskName(getEntryName(entry))}
                               avatar={getAvatarUrl(getEntryAvatar(entry))}
                               wagered={formatMoney(getEntryWagered(entry))}
+                              rawWagered={formatMoney(getEntryRawWagered(entry))}
                               prize={prizeLabel(idx + 4)}
                               fallback="/assets/roobet-icon.png"
                               {...liveProps(entry)}
