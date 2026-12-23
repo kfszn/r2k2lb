@@ -159,6 +159,39 @@ function InitialsAvatar({ name, className = '' }: { name: string; className?: st
 }
 
 // ---------------------------------------------------------------------------
+// Weighted / raw wager popover (hover, keyboard focus, or tap)
+// ---------------------------------------------------------------------------
+function WagerBreakdown({
+  wagered,
+  rawWagered,
+  side = 'top',
+}: {
+  wagered: string
+  rawWagered: string
+  side?: 'top' | 'left'
+}) {
+  const position =
+    side === 'left'
+      ? 'right-full top-1/2 mr-3 -translate-y-1/2'
+      : 'bottom-full left-1/2 mb-2 -translate-x-1/2'
+  return (
+    <span
+      role="tooltip"
+      className={`pointer-events-none absolute z-30 flex w-max flex-col gap-1 rounded-lg border border-border/60 bg-popover/95 px-3 py-2 text-left text-xs text-popover-foreground opacity-0 shadow-xl backdrop-blur-xl transition-opacity duration-150 group-hover/wager:opacity-100 group-focus/wager:opacity-100 ${position}`}
+    >
+      <span className="flex items-center justify-between gap-6">
+        <span className="text-muted-foreground">Weighted</span>
+        <span className="font-mono font-semibold tabular-nums">{wagered}</span>
+      </span>
+      <span className="flex items-center justify-between gap-6">
+        <span className="text-muted-foreground">Raw</span>
+        <span className="font-sans italic tabular-nums">{rawWagered}</span>
+      </span>
+    </span>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Podium card (top 3)
 // ---------------------------------------------------------------------------
 export function PodiumCard({
@@ -235,17 +268,13 @@ export function PodiumCard({
 
         <div className="w-full space-y-1.5">
           <div
-            className={`flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5 text-xs ${bumped ? 'lb-bump' : ''}`}
+            tabIndex={rawWagered ? 0 : undefined}
+            aria-label={rawWagered ? `Wagered ${wagered} weighted, ${rawWagered} raw` : undefined}
+            className={`group/wager relative flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${rawWagered ? 'cursor-help hover:bg-muted/60' : ''} ${bumped ? 'lb-bump' : ''}`}
           >
             <span className="text-muted-foreground">Wagered</span>
-            <span className="flex flex-col items-end">
-              <span className="font-mono font-semibold tabular-nums text-foreground">{wagered}</span>
-              {rawWagered && (
-                <span className="font-sans text-[11px] italic tabular-nums text-muted-foreground">
-                  {rawWagered} raw
-                </span>
-              )}
-            </span>
+            <span className="font-mono font-semibold tabular-nums text-foreground">{wagered}</span>
+            {rawWagered && <WagerBreakdown wagered={wagered} rawWagered={rawWagered} />}
           </div>
           <div className={`flex items-center justify-between rounded-lg border px-3 py-1.5 text-xs ${tier.chip}`}>
             <span className="opacity-80">Prize</span>
@@ -330,11 +359,15 @@ export function PlayerRow({
           {gap && <p className="truncate font-mono text-[11px] text-muted-foreground">{gap}</p>}
         </div>
       </div>
-      <div className="relative flex flex-col items-end">
-        <p className="font-mono text-sm font-semibold tabular-nums text-foreground">{wagered}</p>
-        {rawWagered && (
-          <p className="font-sans text-[11px] italic tabular-nums text-muted-foreground">{rawWagered} raw</p>
-        )}
+      <div className="flex justify-end">
+        <div
+          tabIndex={rawWagered ? 0 : undefined}
+          aria-label={rawWagered ? `Wagered ${wagered} weighted, ${rawWagered} raw` : undefined}
+          className={`group/wager relative rounded-md px-1.5 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${rawWagered ? 'cursor-help hover:bg-muted/50' : ''}`}
+        >
+          <p className="font-mono text-sm font-semibold tabular-nums text-foreground">{wagered}</p>
+          {rawWagered && <WagerBreakdown wagered={wagered} rawWagered={rawWagered} side="left" />}
+        </div>
       </div>
       <p className="text-right font-mono text-sm font-bold tabular-nums text-accent">{prize}</p>
     </div>
