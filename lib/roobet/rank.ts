@@ -37,6 +37,10 @@ export function getEntryWagered(e: RoobetLeaderboardEntry): number {
   return Number(e.wagered ?? e.wagerAmount ?? e.totalWagered ?? 0) || 0
 }
 
+export function getEntryRawWagered(e: RoobetLeaderboardEntry): number {
+  return Number(e.wagered ?? e.wagerAmount ?? e.totalWagered ?? 0) || 0
+}
+
 // Sort by weighted wager desc. Ties (down to fractional-cent differences)
 // are broken deterministically by name so every consumer of this list —
 // the public leaderboard table and a single player's rank lookup alike —

@@ -166,6 +166,7 @@ export function PodiumCard({
   name,
   avatar,
   wagered,
+  rawWagered,
   prize,
   fallback,
   size = 'md',
@@ -177,6 +178,7 @@ export function PodiumCard({
   name: string
   avatar: string
   wagered: string
+  rawWagered?: string
   prize: ReactNode
   fallback: string
   size?: 'sm' | 'md' | 'lg'
@@ -236,7 +238,14 @@ export function PodiumCard({
             className={`flex items-center justify-between rounded-lg bg-muted/40 px-3 py-1.5 text-xs ${bumped ? 'lb-bump' : ''}`}
           >
             <span className="text-muted-foreground">Wagered</span>
-            <span className="font-mono font-semibold tabular-nums text-foreground">{wagered}</span>
+            <span className="flex flex-col items-end">
+              <span className="font-mono font-semibold tabular-nums text-foreground">{wagered}</span>
+              {rawWagered && (
+                <span className="font-sans text-[11px] italic tabular-nums text-muted-foreground">
+                  {rawWagered} raw
+                </span>
+              )}
+            </span>
           </div>
           <div className={`flex items-center justify-between rounded-lg border px-3 py-1.5 text-xs ${tier.chip}`}>
             <span className="opacity-80">Prize</span>
@@ -259,6 +268,7 @@ export function PlayerRow({
   name,
   avatar,
   wagered,
+  rawWagered,
   prize,
   fallback,
   movement,
@@ -270,6 +280,7 @@ export function PlayerRow({
   name: string
   avatar: string
   wagered: string
+  rawWagered?: string
   prize: ReactNode
   fallback: string
   movement?: Movement
@@ -319,7 +330,12 @@ export function PlayerRow({
           {gap && <p className="truncate font-mono text-[11px] text-muted-foreground">{gap}</p>}
         </div>
       </div>
-      <p className="relative text-right font-mono text-sm font-semibold tabular-nums text-foreground">{wagered}</p>
+      <div className="relative flex flex-col items-end">
+        <p className="font-mono text-sm font-semibold tabular-nums text-foreground">{wagered}</p>
+        {rawWagered && (
+          <p className="font-sans text-[11px] italic tabular-nums text-muted-foreground">{rawWagered} raw</p>
+        )}
+      </div>
       <p className="text-right font-mono text-sm font-bold tabular-nums text-accent">{prize}</p>
     </div>
   )
