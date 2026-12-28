@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getPreviousRoobetPeriod, getRoobetPeriodLabel } from "@/lib/roobet/period";
-import { ROOBET_PRIZE_TOTAL, ROOBET_REWARDS } from "@/lib/roobet/leaderboard-rewards";
+import { getRoobetPrizeSchedule } from "@/lib/roobet/leaderboard-rewards";
 import { normalizeRoobetEntries } from "@/lib/roobet/rank";
 import { createLeaderboardClaimsForPeriod } from "@/lib/roobet/leaderboard-claims";
 
@@ -21,9 +21,8 @@ function getSupabase() {
 // this cron just asks it "what period most recently ended?" and archives
 // that period's exact-cutoff wager snapshot. Prize amounts live in
 // lib/roobet/leaderboard-rewards so the live account-page stat card and this
-// archive/payout step never disagree on numbers.
-const PRIZE_TOTAL = ROOBET_PRIZE_TOTAL;
-const REWARDS: number[] = ROOBET_REWARDS;
+// archive/payout step never disagree on numbers. The schedule is chosen per
+// period, so weekly periods pay the weekly table and monthly ones the monthly.
 
 export async function GET(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -71,13 +70,14 @@ export async function GET(request: NextRequest) {
   }
 
   const label = getRoobetPeriodLabel(periodEnd);
+  const schedule = getRoobetPrizeSchedule(periodEnd);
 
   const { error: insertError } = await supabase.from("roobet_leaderboard_archive").insert({
     label,
     start_date: periodStart,
     end_date: periodEnd,
-    prize_total: PRIZE_TOTAL,
-    rewards: REWARDS,
+    prize_total: schedule.total,
+    rewards: schedule.rewards,
     entries,
   });
 
@@ -96,7 +96,7 @@ export async function GET(request: NextRequest) {
   // Ranks with the SAME shared weighted-wager sort the public leaderboard
   // and account stat card use, so the username attached to each rank here
   // always matches the placement players actually see.
-  const { created, skipped } = await createLeaderboardClaimsForPeriod(supabase, entries, label);
+  const { created, skipped } = await createLeaderboardClaimsForPeriod(supabase, entries, label, schedule);
 
   return NextResponse.json({
     message: "Archived Roobet leaderboard period",

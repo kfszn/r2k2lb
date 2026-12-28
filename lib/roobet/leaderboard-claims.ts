@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { roobetPrizeForRank } from "@/lib/roobet/leaderboard-rewards";
+import { roobetPrizeForRank, type RoobetPrizeSchedule } from "@/lib/roobet/leaderboard-rewards";
 import { getEntryName, normalizeRoobetEntries, sortByWeightedWager } from "@/lib/roobet/rank";
 
 export interface LeaderboardClaimResult {
@@ -35,8 +35,10 @@ export interface LeaderboardClaimSkip {
 export async function createLeaderboardClaimsForPeriod(
   supabase: SupabaseClient,
   entries: unknown[],
-  label: string
+  label: string,
+  schedule: Pick<RoobetPrizeSchedule, "cadence" | "rewards">
 ): Promise<{ created: LeaderboardClaimResult[]; skipped: LeaderboardClaimSkip[] }> {
+  const titlePrefix = schedule.cadence === "monthly" ? "Monthly" : "Weekly";
   const rankedEntries = sortByWeightedWager(normalizeRoobetEntries(entries))
     .map((e) => ({ username: getEntryName(e) }))
     .filter((e) => e.username && e.username !== "Unknown");
@@ -46,7 +48,7 @@ export async function createLeaderboardClaimsForPeriod(
 
   for (let i = 0; i < rankedEntries.length; i++) {
     const rank = i + 1;
-    const prize = roobetPrizeForRank(rank);
+    const prize = roobetPrizeForRank(rank, schedule.rewards);
     if (prize <= 0) break; // ranks are sorted, so nothing further is paid
     const { username } = rankedEntries[i];
 
@@ -67,7 +69,7 @@ export async function createLeaderboardClaimsForPeriod(
       platform: "roobet",
       username,
       category: "leaderboard",
-      title: `Weekly Leaderboard — Rank #${rank}`,
+      title: `${titlePrefix} Leaderboard — Rank #${rank}`,
       amount: prize,
       status: "pending",
       period_label: label,

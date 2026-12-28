@@ -3,7 +3,7 @@ import { createServerClient } from '@supabase/ssr'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import { getCurrentRoobetPeriod, getCurrentRoobetPeriodLabel } from '@/lib/roobet/period'
-import { roobetPrizeForRank } from '@/lib/roobet/leaderboard-rewards'
+import { getRoobetPrizeSchedule, roobetPrizeForRank } from '@/lib/roobet/leaderboard-rewards'
 import { findRoobetRank, getEntryWagered, normalizeRoobetEntries } from '@/lib/roobet/rank'
 import { luxdropPrizeForRank } from '@/lib/luxdrop/leaderboard-rewards'
 import {
@@ -140,7 +140,7 @@ async function roobetHistory(
 
   const { data: row, error: rowError } = await admin
     .from('roobet_leaderboard_archive')
-    .select('rewards, entries')
+    .select('end_date, rewards, entries')
     .eq('label', option.key)
     .maybeSingle()
   if (rowError) throw new Error(rowError.message)
@@ -155,7 +155,8 @@ async function roobetHistory(
     rank && Array.isArray(savedRewards) && typeof savedRewards[rank - 1] === 'number'
       ? (savedRewards[rank - 1] as number)
       : null
-  const prize = rank ? (savedPrize ?? roobetPrizeForRank(rank)) : 0
+  const fallbackRewards = row?.end_date ? getRoobetPrizeSchedule(String(row.end_date)).rewards : undefined
+  const prize = rank ? (savedPrize ?? roobetPrizeForRank(rank, fallbackRewards)) : 0
   const claim = rank && prize > 0 ? await fetchClaim(admin, 'roobet', username, [option.label]) : null
 
   return {

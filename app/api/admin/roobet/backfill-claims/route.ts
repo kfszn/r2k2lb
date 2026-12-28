@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createLeaderboardClaimsForPeriod } from "@/lib/roobet/leaderboard-claims";
+import { getRoobetPrizeSchedule } from "@/lib/roobet/leaderboard-rewards";
 
 function getSupabase() {
   return createClient(
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
 
   let query = supabase
     .from("roobet_leaderboard_archive")
-    .select("label, entries")
+    .select("label, end_date, rewards, entries")
     .order("end_date", { ascending: false });
   if (label) query = query.eq("label", label);
 
@@ -40,10 +41,17 @@ export async function POST(request: NextRequest) {
 
   const results: { label: string; created: unknown[]; skipped: unknown[] }[] = [];
   for (const period of periods) {
+    // Pay what the period was archived with, so a later prize change never
+    // alters an old period's payouts.
+    const schedule = getRoobetPrizeSchedule(String(period.end_date));
+    const saved = period.rewards;
+    const rewards =
+      Array.isArray(saved) && saved.every((n) => typeof n === "number") ? (saved as number[]) : schedule.rewards;
     const { created, skipped } = await createLeaderboardClaimsForPeriod(
       supabase,
       (period.entries as unknown[]) ?? [],
-      period.label
+      period.label,
+      { cadence: schedule.cadence, rewards }
     );
     results.push({ label: period.label, created, skipped });
   }

@@ -23,7 +23,7 @@ import {
   sortByWeightedWager,
   type RoobetLeaderboardEntry,
 } from '@/lib/roobet/rank'
-import { ROOBET_PRIZE_TOTAL, ROOBET_REWARDS } from '@/lib/roobet/leaderboard-rewards'
+import { getRoobetPrizeSchedule } from '@/lib/roobet/leaderboard-rewards'
 
 // ---------------------------------------------------------------------------
 // Config — rolling 7-day periods that cut over at exactly 6:00 PM Eastern.
@@ -34,8 +34,6 @@ import { ROOBET_PRIZE_TOTAL, ROOBET_REWARDS } from '@/lib/roobet/leaderboard-rew
 // shows the exact numbers the archive cron actually pays out — no local
 // copy to drift out of sync.
 // ---------------------------------------------------------------------------
-const PRIZE_TOTAL = ROOBET_PRIZE_TOTAL
-const REWARDS: number[] = ROOBET_REWARDS
 const LIVE_REFRESH_MS = 60_000
 
 function formatDisplay(start: string, end: string): string {
@@ -118,8 +116,12 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
   const activeDisplay = showPrevious
     ? formatDisplay(activePeriodConfig?.start_date ?? CURRENT_START, activePeriodConfig?.end_date ?? CURRENT_END)
     : CURRENT_DISPLAY
-  const activeRewards = showPrevious ? (activePeriodConfig?.rewards ?? []) : REWARDS
-  const activeTotal = showPrevious ? (activePeriodConfig?.prize_total ?? 0) : PRIZE_TOTAL
+  const currentSchedule = getRoobetPrizeSchedule(CURRENT_END)
+  const activeCadence = getRoobetPrizeSchedule(activeEnd).cadence
+  const isMonthly = activeCadence === 'monthly'
+  const cadenceTitle = isMonthly ? 'Monthly' : 'Weekly'
+  const activeRewards = showPrevious ? (activePeriodConfig?.rewards ?? []) : currentSchedule.rewards
+  const activeTotal = showPrevious ? (activePeriodConfig?.prize_total ?? 0) : currentSchedule.total
 
   // ---------------------------------------------------------------------------
   // Fetch archived periods once
@@ -317,7 +319,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
               <PrizePool total={`$${activeTotal.toLocaleString()}`} />
             </div>
             <h1 className="text-4xl md:text-6xl font-black leading-tight text-balance animate-fade-in-up animation-delay-200 tracking-tight">
-              Weekly <span className="neon-text text-primary">Leaderboard</span>
+              {cadenceTitle} <span className="neon-text text-primary">Leaderboard</span>
             </h1>
             <div className="flex justify-center">
               <a
@@ -365,7 +367,16 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
             />
           )}
         </div>
-            {!showPrevious && (
+            {!showPrevious && isMonthly && (
+              <div className="max-w-4xl mx-auto mt-3">
+                <GoalTracker
+                  current={totalWagered}
+                  formatMoney={formatMoney}
+                  label="Monthly Wager Tracker"
+                />
+              </div>
+            )}
+            {!showPrevious && !isMonthly && (
               <div className="max-w-4xl mx-auto mt-3 grid gap-3 md:grid-cols-2">
                 <GoalTracker
                   current={totalWagered}
@@ -401,13 +412,13 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                 }`}
                 onClick={(e) => { e.stopPropagation(); setDropdownOpen(o => !o) }}
               >
-                {showPrevious ? selectedPeriod : 'Previous Weeks'}
+                {showPrevious ? selectedPeriod : 'Previous Leaderboards'}
                 <ChevronDown className={`h-4 w-4 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
               </button>
               {dropdownOpen && (
                 <div className="absolute top-full mt-1 left-0 z-50 min-w-[220px] max-h-80 overflow-y-auto rounded-xl border border-border bg-card/90 backdrop-blur-xl shadow-2xl">
                   {archivedPeriods.length === 0 && (
-                    <p className="px-4 py-3 text-sm text-muted-foreground">No archived weeks yet</p>
+                    <p className="px-4 py-3 text-sm text-muted-foreground">No archived leaderboards yet</p>
                   )}
                   {archivedPeriods.map(p => (
                     <button
@@ -480,7 +491,9 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                   <p className="text-sm text-muted-foreground leading-relaxed">
                     The Roobet leaderboard tracks your wagering activity on{' '}
                     <a href="https://roobet.com/?ref=R2K2" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline font-semibold">roobet.com</a>{' '}
-                    using code <strong className="text-primary">R2K2</strong>, over a rolling 7-day period. Each week resets automatically and is archived once it ends.
+                    using code <strong className="text-primary">R2K2</strong>, {isMonthly
+                      ? 'over a rolling 30-day period. Each period resets automatically and is archived once it ends.'
+                      : 'over a rolling 7-day period. Each week resets automatically and is archived once it ends.'}
                   </p>
                 </div>
 
@@ -526,7 +539,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                   </div>
                   <div className="divide-y divide-border/30">
                     {activeRewards.map((amt, i) => {
-                      const ordinals = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']
+                      const ordinals = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th', '13th', '14th', '15th']
                       return (
                         <div key={i} className="flex items-center justify-between px-5 py-3 bg-card/50">
                           <div className="flex items-center gap-3">
@@ -547,7 +560,7 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                   <ul className="text-sm text-muted-foreground space-y-1.5">
                     <li>• You must be registered on Roobet using referral code <strong className="text-primary">R2K2</strong>.</li>
                     <li>• Wagers must be placed within the leaderboard period: <strong className="text-foreground">{activeDisplay}</strong>.</li>
-                    <li>• Prizes are distributed at the end of each weekly period.</li>
+                    <li>• Prizes are distributed at the end of each {cadenceTitle.toLowerCase()} period.</li>
                     <li>• R2K2 reserves the right to disqualify accounts suspected of abuse or multi-accounting.</li>
                   </ul>
                 </div>
