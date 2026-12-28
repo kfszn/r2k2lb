@@ -1,4 +1,4 @@
-// Wager milestone rate changes (e.g. Roobet $50 -> $75 per $10k).
+// Wager milestone rate changes (e.g. Roobet $75 -> $50 per $10k).
 //
 // Tiers are checkpoints on a continuous reward curve. When the rate changes we
 // keep the old payouts frozen in `legacy_reward_amount` and record the instant
