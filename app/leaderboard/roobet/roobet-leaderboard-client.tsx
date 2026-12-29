@@ -126,11 +126,14 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
   // ---------------------------------------------------------------------------
   // Fetch archived periods once
   // ---------------------------------------------------------------------------
-  useEffect(() => {
+  const loadArchivedPeriods = () =>
     fetch('/api/roobet/archive', { cache: 'no-store' })
       .then(res => res.json())
-      .then(json => setArchivedPeriods(json.periods ?? []))
-      .catch(() => setArchivedPeriods([]))
+      .then(json => { if (Array.isArray(json.periods)) setArchivedPeriods(json.periods) })
+      .catch(() => {})
+
+  useEffect(() => {
+    loadArchivedPeriods()
   }, [])
 
   // ---------------------------------------------------------------------------
@@ -410,7 +413,11 @@ export default function RoobetLeaderboardClient({ initialPeriod }: { initialPeri
                 className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
                   showPrevious ? 'bg-primary text-primary-foreground' : 'border border-border bg-transparent hover:bg-muted/40'
                 }`}
-                onClick={(e) => { e.stopPropagation(); setDropdownOpen(o => !o) }}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (!dropdownOpen) loadArchivedPeriods()
+                  setDropdownOpen(o => !o)
+                }}
               >
                 {showPrevious ? selectedPeriod : 'Previous Leaderboards'}
                 <ChevronDown className={`h-4 w-4 transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
