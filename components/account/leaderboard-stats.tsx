@@ -200,7 +200,7 @@ export function LeaderboardStats({
       {roobetUsername ? (
         <PlatformLeaderboard
           platform="roobet"
-          title="Roobet Weekly Leaderboard"
+          title="Roobet Leaderboard"
           username={roobetUsername}
           wagerLabel="Weighted"
         />

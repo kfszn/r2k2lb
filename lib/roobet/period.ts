@@ -32,8 +32,19 @@ export const ROOBET_PERIOD_EXTRA_DAYS: Readonly<Record<number, number>> = {
   16: 6,
 }
 
+// After the last weekly period (December IV, ending Tue Dec 29, 6pm ET) the
+// leaderboard switches to 30-day periods. Each monthly period is its own
+// labeled group ("January", "February", ...) instead of 4 weekly ones.
+export const ROOBET_LAST_WEEKLY_PERIOD_INDEX = 16
+export const ROOBET_MONTHLY_PERIOD_DAYS = 30
+
+function isMonthlyIndex(index: number): boolean {
+  return index > ROOBET_LAST_WEEKLY_PERIOD_INDEX
+}
+
 function periodLengthDays(index: number): number {
-  return ROOBET_PERIOD_DAYS + (ROOBET_PERIOD_EXTRA_DAYS[index] ?? 0)
+  const base = isMonthlyIndex(index) ? ROOBET_MONTHLY_PERIOD_DAYS : ROOBET_PERIOD_DAYS
+  return base + (ROOBET_PERIOD_EXTRA_DAYS[index] ?? 0)
 }
 
 // The instant the very first tracked period began (a literal UTC timestamp —
@@ -199,10 +210,33 @@ function groupMonthName(groupIndex: number): string {
   return d.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })
 }
 
-/** Display label ("September I", "October IV", ...) for the period ending on `endDate`. */
+// Which labeled group a period belongs to, and the first/last period indexes
+// of that group. Weekly periods group in 4s; each monthly period is a group
+// of its own.
+function getGroupForIndex(periodIndex: number): { groupIndex: number; firstIndex: number; lastIndex: number } {
+  if (isMonthlyIndex(periodIndex)) {
+    const weeklyGroups = Math.ceil(ROOBET_LAST_WEEKLY_PERIOD_INDEX / ROOBET_PERIODS_PER_GROUP)
+    return {
+      groupIndex: weeklyGroups + (periodIndex - ROOBET_LAST_WEEKLY_PERIOD_INDEX - 1),
+      firstIndex: periodIndex,
+      lastIndex: periodIndex,
+    }
+  }
+  const groupIndex = Math.floor((periodIndex - 1) / ROOBET_PERIODS_PER_GROUP)
+  const firstIndex = groupIndex * ROOBET_PERIODS_PER_GROUP + 1
+  return { groupIndex, firstIndex, lastIndex: firstIndex + ROOBET_PERIODS_PER_GROUP - 1 }
+}
+
+/** True when the period ending on `endDate` is one of the 30-day monthly periods. */
+export function isRoobetMonthlyPeriod(endDate: string): boolean {
+  return isMonthlyIndex(getPeriodIndexForEndDate(endDate))
+}
+
+/** Display label ("September I", "October IV", "January", ...) for the period ending on `endDate`. */
 export function getRoobetPeriodLabel(endDate: string): string {
   const periodIndex = getPeriodIndexForEndDate(endDate)
-  const groupIndex = Math.floor((periodIndex - 1) / ROOBET_PERIODS_PER_GROUP)
+  const { groupIndex } = getGroupForIndex(periodIndex)
+  if (isMonthlyIndex(periodIndex)) return groupMonthName(groupIndex)
   const indexInGroup = ((periodIndex - 1) % ROOBET_PERIODS_PER_GROUP) + 1
   return `${groupMonthName(groupIndex)} ${ROOBET_PERIOD_LABEL_ROMAN[indexInGroup - 1] ?? indexInGroup}`
 }
@@ -212,11 +246,20 @@ export function getCurrentRoobetPeriodLabel(now: Date = new Date()): string {
   return getRoobetPeriodLabel(getCurrentRoobetPeriod(now).endDate)
 }
 
-/** Just the current Wager Rewards group's month name ("October"), without the Roman numeral — the label for the whole 4-period cycle. */
+/** Just the current Wager Rewards group's month name ("October"), without the Roman numeral — the label for the whole cycle. */
 export function getCurrentRoobetRewardsGroupLabel(now: Date = new Date()): string {
   const periodIndex = getPeriodIndexForEndDate(getCurrentRoobetPeriod(now).endDate)
-  const groupIndex = Math.floor((periodIndex - 1) / ROOBET_PERIODS_PER_GROUP)
-  return groupMonthName(groupIndex)
+  return groupMonthName(getGroupForIndex(periodIndex).groupIndex)
+}
+
+/** Label of the leaderboard that closes the current Wager Rewards cycle ("December IV", or "January" once monthly). */
+export function getCurrentRoobetRewardsCycleEndLabel(now: Date = new Date()): string {
+  const periodIndex = getPeriodIndexForEndDate(getCurrentRoobetPeriod(now).endDate)
+  const { lastIndex } = getGroupForIndex(periodIndex)
+  for (const { index, period } of iterateRoobetPeriods()) {
+    if (index === lastIndex) return getRoobetPeriodLabel(period.endDate)
+  }
+  throw new Error('unreachable')
 }
 
 /**
@@ -229,9 +272,7 @@ export function getCurrentRoobetRewardsGroupLabel(now: Date = new Date()): strin
  */
 export function getCurrentRoobetMonthStartISO(now: Date = new Date()): string {
   const period = getCurrentRoobetPeriod(now)
-  const periodIndex = getPeriodIndexForEndDate(period.endDate)
-  const indexInGroup = ((periodIndex - 1) % ROOBET_PERIODS_PER_GROUP) + 1
-  const groupFirstIndex = periodIndex - (indexInGroup - 1)
+  const groupFirstIndex = getGroupForIndex(getPeriodIndexForEndDate(period.endDate)).firstIndex
 
   for (const { index, period: p } of iterateRoobetPeriods()) {
     if (index === groupFirstIndex) return p.startISO
@@ -246,9 +287,7 @@ export function getCurrentRoobetMonthStartISO(now: Date = new Date()): string {
  */
 export function getCurrentRoobetMonthEndISO(now: Date = new Date()): string {
   const period = getCurrentRoobetPeriod(now)
-  const periodIndex = getPeriodIndexForEndDate(period.endDate)
-  const indexInGroup = ((periodIndex - 1) % ROOBET_PERIODS_PER_GROUP) + 1
-  const groupLastIndex = periodIndex + (ROOBET_PERIODS_PER_GROUP - indexInGroup)
+  const groupLastIndex = getGroupForIndex(getPeriodIndexForEndDate(period.endDate)).lastIndex
 
   for (const { index, period: p } of iterateRoobetPeriods()) {
     if (index === groupLastIndex) return p.endISO
