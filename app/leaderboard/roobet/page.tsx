@@ -19,7 +19,7 @@ export default function RoobetLeaderboardPage() {
         data={leaderboardStructuredData({
           name: 'Roobet Leaderboard',
           path: '/leaderboard/roobet',
-          description: 'Weekly Roobet wager leaderboard with a $5,000 prize pool. Play with code R2K2.',
+          description: 'Monthly Roobet wager leaderboard with a $20,000 prize pool. Play with code R2K2.',
         })}
       />
       <RoobetLeaderboardClient initialPeriod={getCurrentRoobetPeriod()} />

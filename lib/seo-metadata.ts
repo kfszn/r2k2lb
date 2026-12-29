@@ -98,15 +98,15 @@ export const pageMetadata = {
     canonical: `${baseUrl}/leaderboard/luxdrop`,
   },
   roobet: {
-    title: 'Roobet Leaderboard — Weekly $5,000 Prize Pool with Code R2K2',
+    title: 'Roobet Leaderboard — Monthly $20,000 Prize Pool with Code R2K2',
     description:
-      'Compete on the R2K2 Roobet weekly leaderboard for a $5,000 prize pool. Use code R2K2 on Roobet — every wager counts toward your placement, resetting every 7 days.',
+      'Compete on the R2K2 Roobet monthly leaderboard for a $20,000 prize pool across the top 15. Use code R2K2 on Roobet — every wager counts toward your placement, resetting every 30 days.',
     keywords: [
       'Roobet leaderboard',
       'Roobet R2K2',
       'Roobet code R2K2',
-      'Roobet weekly leaderboard',
-      'Roobet $5000 prize pool',
+      'Roobet monthly leaderboard',
+      'Roobet $20000 prize pool',
       'Roobet rewards',
       'Roobet wager competition',
       'R2Koins Roobet',
@@ -447,5 +447,5 @@ const shareImage = {
   url: '/opengraph-image',
   width: 1200,
   height: 630,
-  alt: 'R2K2 — Roobet $5,000 weekly and LuxDrop $1,500 monthly leaderboards. Use code R2K2.',
+  alt: 'R2K2 — Roobet $20,000 monthly and LuxDrop $1,500 monthly leaderboards. Use code R2K2.',
 }
