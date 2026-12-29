@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { ImageResponse } from 'next/og'
 
 export const ogImageSize = { width: 1200, height: 630 }
-export const ogImageAlt = 'R2K2 — Roobet $5,000 weekly and LuxDrop $1,500 monthly leaderboards. Use code R2K2.'
+export const ogImageAlt = 'R2K2 — Roobet $20,000 monthly and LuxDrop $1,500 monthly leaderboards. Use code R2K2.'
 
 const colors = {
   background: '#0a0e1f',
@@ -61,7 +61,7 @@ export async function renderOgImage() {
             </div>
           </div>
           <div style={{ display: 'flex', gap: 20 }}>
-            <Chip label="Roobet weekly" value="$5,000" />
+            <Chip label="Roobet monthly" value="$20,000" />
             <Chip label="LuxDrop monthly" value="$1,500" />
           </div>
           <div style={{ display: 'flex', fontSize: 32, color: colors.muted }}>
