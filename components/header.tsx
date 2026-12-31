@@ -177,6 +177,10 @@ function Header() {
             </div>
           </div>
 
+          <Link href="/verifier" className="text-sm font-medium hover:text-primary transition-colors">
+            House Games Verifier
+          </Link>
+
           {/* Socials Dropdown */}
           <div className="relative group">
             <button className="text-sm font-medium hover:text-primary transition-colors flex items-center gap-1 py-2">
@@ -333,6 +337,9 @@ function Header() {
                   )}
                 </div>
 
+                <Link href="/verifier" className="text-base font-medium hover:text-primary transition-colors py-2 text-center" onClick={closeMobile}>
+                  House Games Verifier
+                </Link>
 
                 {/* Mobile Socials */}
                 <div className="space-y-1">
