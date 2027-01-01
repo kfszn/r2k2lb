@@ -18,7 +18,15 @@ export interface ReferralBreakdownRow {
   referredUsername: string
   rawEarnings: number
   cappedContribution: number
+  /** Referred player's wager claims still awaiting admin approval. */
+  pendingEarnings: number
+  /** What pendingEarnings will add once approved, within the remaining cap. */
+  pendingContribution: number
+  claimCount: number
 }
+
+export const REFERRAL_RATE_PERCENT = REFERRAL_RATE * 100
+export const REFERRAL_CAP = REFERRAL_CAP_PER_REFERRAL
 
 export interface ReferralPayoutResult {
   breakdown: ReferralBreakdownRow[]
@@ -62,23 +70,33 @@ export async function computeReferralPayout(
 
     const { data: claims, error: claimsError } = await admin
       .from('reward_claims')
-      .select('amount')
+      .select('amount, status')
       .eq('platform', platform)
       .eq('category', 'wager_milestone')
       .ilike('username', referredUsername)
-      .in('status', ['approved', 'paid'])
+      .in('status', ['pending', 'approved', 'paid'])
       .gte('created_at', start.toISOString())
 
     if (claimsError) throw new Error(claimsError.message)
 
-    const rawEarnings = (claims ?? []).reduce((sum, c) => sum + (Number(c.amount) || 0), 0)
+    let rawEarnings = 0
+    let pendingEarnings = 0
+    for (const c of claims ?? []) {
+      const amount = Number(c.amount) || 0
+      if (c.status === 'pending') pendingEarnings += amount
+      else rawEarnings += amount
+    }
     const cappedContribution = Math.min(rawEarnings * REFERRAL_RATE, REFERRAL_CAP_PER_REFERRAL)
+    const pendingContribution = Math.min(pendingEarnings * REFERRAL_RATE, REFERRAL_CAP_PER_REFERRAL - cappedContribution)
 
     breakdown.push({
       referredProfileId: referredProfile.id,
       referredUsername,
       rawEarnings,
       cappedContribution,
+      pendingEarnings,
+      pendingContribution,
+      claimCount: (claims ?? []).length,
     })
   }
 
@@ -124,7 +142,7 @@ export async function computeReferralAvailable(
     .eq('category', 'referral')
     .ilike('username', referrerUsername)
     .eq('period_label', payout.periodLabel)
-    .in('status', ['approved', 'paid'])
+    .in('status', ['pending', 'approved', 'paid'])
 
   if (postedError) throw new Error(postedError.message)
 
