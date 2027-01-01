@@ -34,6 +34,11 @@ export interface ReferralPayoutResult {
   periodLabel: string
 }
 
+/** Escapes LIKE wildcards so a username only ever matches itself (case-insensitively). */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`)
+}
+
 function usernameColumn(platform: Platform) {
   return platform === 'roobet' ? 'roobet_username' : 'luxdrop_username'
 }
@@ -73,7 +78,7 @@ export async function computeReferralPayout(
       .select('amount, status')
       .eq('platform', platform)
       .eq('category', 'wager_milestone')
-      .ilike('username', referredUsername)
+      .ilike('username', escapeLike(referredUsername))
       .in('status', ['pending', 'approved', 'paid'])
       .gte('created_at', start.toISOString())
 
@@ -127,7 +132,7 @@ export async function computeReferralAvailable(
   const { data: referrerProfile, error: profileError } = await admin
     .from('profiles')
     .select('id')
-    .ilike(col, referrerUsername)
+    .ilike(col, escapeLike(referrerUsername))
     .maybeSingle()
 
   if (profileError) throw new Error(profileError.message)
@@ -140,7 +145,7 @@ export async function computeReferralAvailable(
     .select('amount')
     .eq('platform', platform)
     .eq('category', 'referral')
-    .ilike('username', referrerUsername)
+    .ilike('username', escapeLike(referrerUsername))
     .eq('period_label', payout.periodLabel)
     .in('status', ['pending', 'approved', 'paid'])
 

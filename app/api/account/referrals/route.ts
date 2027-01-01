@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 import {
   computeReferralAvailable,
+  escapeLike,
   getCurrentReferralPeriod,
   REFERRAL_CAP,
   REFERRAL_RATE_PERCENT,
@@ -50,7 +51,10 @@ async function getReferrer(): Promise<{ admin: SupabaseClient; profile: Referrer
     .eq('id', user.id)
     .maybeSingle()
 
-  if (error) return { error: error.message, status: 500 }
+  if (error) {
+    console.error('[referrals] profile lookup failed:', error.message)
+    return { error: 'Something went wrong. Please try again.', status: 500 }
+  }
   if (!profile) return { error: 'profile not found', status: 404 }
   return { admin, profile: profile as ReferrerProfile }
 }
@@ -64,21 +68,37 @@ async function lifetimeReferralEarned(admin: SupabaseClient, profile: ReferrerPr
   for (const platform of PLATFORMS) {
     const username = platformUsername(profile, platform)
     if (!username) continue
-    const { data } = await admin
+    const { data, error } = await admin
       .from('reward_claims')
       .select('amount')
       .eq('platform', platform)
       .eq('category', 'referral')
-      .ilike('username', username)
+      .ilike('username', escapeLike(username))
       .in('status', ['pending', 'approved', 'paid'])
+    if (error) throw new Error(error.message)
     total += (data ?? []).reduce((sum, c) => sum + (Number(c.amount) || 0), 0)
   }
   return total
 }
 
+const GENERIC_ERROR = 'Something went wrong. Please try again.'
+
+function serverError(where: string, err: unknown) {
+  console.error(`[referrals] ${where}:`, err instanceof Error ? err.message : err)
+  return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 })
+}
+
 // GET: the logged-in player's referrals (masked), this month's earnings per
 // platform, what they can claim right now, and what is still pending.
 export async function GET() {
+  try {
+    return await handleGet()
+  } catch (err) {
+    return serverError('GET failed', err)
+  }
+}
+
+async function handleGet() {
   const ctx = await getReferrer()
   if ('error' in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { admin, profile } = ctx
@@ -88,7 +108,7 @@ export async function GET() {
     .select('id', { count: 'exact', head: true })
     .eq('referrer_profile_id', profile.id)
 
-  if (countError) return NextResponse.json({ error: countError.message }, { status: 500 })
+  if (countError) return serverError('referral count failed', countError.message)
 
   const periodLabel = getCurrentReferralPeriod().label
   const base = { periodLabel, ratePercent: REFERRAL_RATE_PERCENT, capPerReferral: REFERRAL_CAP }
@@ -130,6 +150,14 @@ export async function GET() {
 // POST { platform }: the referrer claims everything currently available on that
 // platform for this month. Creates a pending 'referral' reward claim for admin payout.
 export async function POST(request: Request) {
+  try {
+    return await handlePost(request)
+  } catch (err) {
+    return serverError('POST failed', err)
+  }
+}
+
+async function handlePost(request: Request) {
   const ctx = await getReferrer()
   if ('error' in ctx) return NextResponse.json({ error: ctx.error }, { status: ctx.status })
   const { admin, profile } = ctx
@@ -176,12 +204,35 @@ export async function POST(request: Request) {
     .select('id')
     .single()
 
-  if (insertError) return NextResponse.json({ error: insertError.message }, { status: 500 })
+  if (insertError) return serverError('claim insert failed', insertError.message)
 
-  // Two simultaneous requests can both pass the availability check. Re-check
-  // after inserting and roll this claim back if the month's total now exceeds what was earned.
+  // Two simultaneous requests can both pass the availability check. Walk this
+  // month's claims in a fixed (created_at, id) order and keep only the ones that
+  // fit within what was earned, so exactly the later over-limit claim is rolled
+  // back and concurrent requests never cancel each other out.
   const recheck = await computeReferralAvailable(admin, username, platform)
-  if (recheck && recheck.alreadyPosted - recheck.totalPayout > 0.005) {
+  const { data: posted, error: postedError } = await admin
+    .from('reward_claims')
+    .select('id, amount')
+    .eq('platform', platform)
+    .eq('category', 'referral')
+    .ilike('username', escapeLike(username))
+    .eq('period_label', result.periodLabel)
+    .in('status', ['pending', 'approved', 'paid'])
+    .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
+
+  if (!recheck || postedError) {
+    await admin.from('reward_claims').delete().eq('id', claim.id)
+    return serverError('claim recheck failed', postedError?.message ?? 'profile missing on recheck')
+  }
+
+  let runningTotal = 0
+  for (const row of posted ?? []) {
+    runningTotal += Number(row.amount) || 0
+    if (row.id === claim.id) break
+  }
+  if (runningTotal - recheck.totalPayout > 0.005) {
     await admin.from('reward_claims').delete().eq('id', claim.id)
     return NextResponse.json({ error: 'This payout was already claimed.' }, { status: 409 })
   }
