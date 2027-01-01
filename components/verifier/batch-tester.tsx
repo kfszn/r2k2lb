@@ -14,6 +14,13 @@ import { PlayingCard } from './outcome-view'
 
 export const MAX_BATCH = 10000
 const TABLE_ROWS = 200
+const LIMBO_BUCKETS = [
+  { label: 'under 2x', below: 2 },
+  { label: '2x to 10x', below: 10 },
+  { label: '10x to 100x', below: 100 },
+  { label: '100x to 1,000x', below: 1000 },
+  { label: '1,000x and up', below: Infinity },
+]
 
 type Row = { nonce: number; summary: React.ReactNode; hit: boolean | null; multiplier: number | null }
 
@@ -46,6 +53,7 @@ export function BatchTester({ site, game, seeds, params }: { site: SiteId; game:
   const [bet, setBet] = useState('1')
   const [diceTarget, setDiceTarget] = useState('50.5')
   const [diceDirection, setDiceDirection] = useState<'over' | 'under'>('over')
+  const [limboTarget, setLimboTarget] = useState('2')
   const [picks, setPicks] = useState<number[]>([])
   const [kenoMinHits, setKenoMinHits] = useState('3')
   const [customMultiplier, setCustomMultiplier] = useState('')
@@ -58,6 +66,8 @@ export function BatchTester({ site, game, seeds, params }: { site: SiteId; game:
 
   const target = Number(diceTarget)
   const chance = diceDirection === 'over' ? 100 - target : target
+  const limboTargetNum = Number(limboTarget)
+  const limboChance = limboTargetNum > 0 ? (site === 'roobet' ? 98 : 99) / limboTargetNum : 0
   const minePicks = picks.filter((p) => p < 25)
   const kenoPicks = picks.filter((p) => p >= 1 && p <= 40)
 
@@ -74,6 +84,7 @@ export function BatchTester({ site, game, seeds, params }: { site: SiteId; game:
   const betNum = Number(bet)
   const strategyReady =
     (game === 'dice' && target > 0 && target < 100) ||
+    (game === 'limbo' && limboTargetNum >= 1.01 && limboTargetNum <= 1000000) ||
     (game === 'mines' && minePicks.length > 0) ||
     (game === 'keno' && kenoPicks.length > 0) ||
     game === 'plinko' ||
@@ -98,6 +109,10 @@ export function BatchTester({ site, game, seeds, params }: { site: SiteId; game:
       case 'dice': {
         const hit = diceDirection === 'over' ? outcome.roll > target : outcome.roll < target
         return { summary: <span className="font-mono">{outcome.roll.toFixed(2)}</span>, hit, multiplier: hit ? multiplier : 0 }
+      }
+      case 'limbo': {
+        const hit = outcome.multiplier >= limboTargetNum
+        return { summary: <span className="font-mono">{outcome.multiplier.toFixed(2)}x</span>, hit, multiplier: hit ? limboTargetNum : 0 }
       }
       case 'mines': {
         const hit = !minePicks.some((p) => outcome.mines.includes(p))
@@ -170,6 +185,10 @@ export function BatchTester({ site, game, seeds, params }: { site: SiteId; game:
           const m = kenoPicks.filter((p) => outcome.drawn.includes(p)).length
           dist.set(`${m} hits`, (dist.get(`${m} hits`) ?? 0) + 1)
         }
+        if (outcome.game === 'limbo') {
+          const bucket = LIMBO_BUCKETS.find((b) => outcome.multiplier < b.below)?.label ?? LIMBO_BUCKETS[LIMBO_BUCKETS.length - 1].label
+          dist.set(bucket, (dist.get(bucket) ?? 0) + 1)
+        }
         if (outcome.game === 'plinko') dist.set(`${outcome.multiplier}x`, (dist.get(`${outcome.multiplier}x`) ?? 0) + 1)
         if (outcome.game === 'blackjack' && isNatural(outcome.cards[1], outcome.cards[3])) dealerNaturals += 1
         rows.push(row)
@@ -179,7 +198,9 @@ export function BatchTester({ site, game, seeds, params }: { site: SiteId; game:
         }
       }
       let distribution: BatchResult['distribution']
-      if (game === 'keno') {
+      if (game === 'limbo') {
+        distribution = LIMBO_BUCKETS.map((b) => ({ label: b.label, count: dist.get(b.label) ?? 0 }))
+      } else if (game === 'keno') {
         distribution = Array.from({ length: kenoPicks.length + 1 }, (_, m) => ({ label: `${m} hits`, count: dist.get(`${m} hits`) ?? 0 }))
       } else if (game === 'plinko') {
         distribution = [...dist.entries()].map(([label, c]) => ({ label, count: c })).sort((a, b) => parseFloat(b.label) - parseFloat(a.label))
@@ -250,6 +271,15 @@ export function BatchTester({ site, game, seeds, params }: { site: SiteId; game:
             <Field id="dice-mult" label={`Payout (win chance ${chance > 0 && chance < 100 ? chance.toFixed(2) : '-'}%)`}>
               <Input id="dice-mult" type="number" min={1} step="any" placeholder={String(suggestedMultiplier)} value={customMultiplier} onChange={(e) => setCustomMultiplier(e.target.value)} className="font-mono" />
             </Field>
+          </div>
+        )}
+
+        {game === 'limbo' && (
+          <div className="flex flex-col gap-3">
+            <Field id="limbo-target" label={`Target multiplier (win chance ${limboChance > 0 && limboChance <= 100 ? limboChance.toFixed(4) : '-'}%)`}>
+              <Input id="limbo-target" type="number" min={1.01} max={1000000} step={0.01} value={limboTarget} onChange={(e) => setLimboTarget(e.target.value)} className="font-mono sm:w-48" />
+            </Field>
+            <p className="text-sm text-muted-foreground leading-relaxed">A bet hits when the result is at or above your target, and pays the target.</p>
           </div>
         )}
 

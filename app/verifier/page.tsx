@@ -8,7 +8,7 @@ const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://r2k2.gg'
 export const metadata: Metadata = {
   title: 'House Games Verifier: Roobet and Stake Provably Fair Checker | R2K2',
   description:
-    'Verify Roobet and Stake house game bets (Dice, Mines, Keno, Plinko, Blackjack) with your server and client seeds, or batch test a strategy across thousands of past nonces.',
+    'Verify Roobet and Stake house game bets (Dice, Limbo, Mines, Keno, Plinko, Blackjack) with your server and client seeds, or batch test a strategy across thousands of past nonces.',
   alternates: { canonical: `${baseUrl}/verifier` },
 }
 

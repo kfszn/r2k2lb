@@ -47,12 +47,36 @@ function truncateToDecimals({ coef, exp }: Decimal, decimals: number) {
   return exp + decimals >= 0 ? coef * pow10(exp + decimals) : coef / pow10(-(exp + decimals))
 }
 
-export async function roobetDice(serverSeed: string, clientSeed: string, nonce: number) {
+async function roobetEntropyFloat(serverSeed: string, clientSeed: string, nonce: number) {
   const finalHash = await roobetFinalHash(serverSeed, clientSeed, nonce)
   const entropy = toHex(await hmac('SHA-512', finalHash, '0'))
   const int = BigInt(`0x${entropy.slice(0, 16)}`)
-  const decimal = toSignificant(int, TWO_POW_64)
+  return toSignificant(int, TWO_POW_64)
+}
+
+export async function roobetDice(serverSeed: string, clientSeed: string, nonce: number) {
+  const decimal = await roobetEntropyFloat(serverSeed, clientSeed, nonce)
   return Number(truncateToDecimals(decimal, 4)) / 100
+}
+
+const LIMBO_MIN = BigInt(100)
+const LIMBO_MAX = BigInt(100000000)
+
+// multiplier = 0.98 / (1 - float), truncated to 2 decimals, clamped to 1x..1,000,000x.
+export async function roobetLimbo(serverSeed: string, clientSeed: string, nonce: number) {
+  const float = await roobetEntropyFloat(serverSeed, clientSeed, nonce)
+  const remainder: Decimal = float.coef === ZERO ? { coef: ONE, exp: 0 } : { coef: pow10(-float.exp) - float.coef, exp: float.exp }
+  let cents: bigint
+  if (remainder.coef <= ZERO) cents = LIMBO_MAX
+  else {
+    const normalized = toSignificant(remainder.coef, ONE)
+    const shift = normalized.exp + remainder.exp
+    const quotient = toSignificant(BigInt(98), normalized.coef)
+    cents = truncateToDecimals({ coef: quotient.coef, exp: quotient.exp - 2 - shift }, 2)
+  }
+  if (cents < LIMBO_MIN) cents = LIMBO_MIN
+  if (cents > LIMBO_MAX) cents = LIMBO_MAX
+  return Number(cents) / 100
 }
 
 async function roobetShuffle(size: number, finalHash: string) {

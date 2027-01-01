@@ -1,9 +1,10 @@
-import { roobetDice, roobetKeno, roobetMines } from './roobet'
-import { stakeBlackjack, stakeDice, stakeKeno, stakeMines, stakePlinko } from './stake'
+import { roobetDice, roobetKeno, roobetLimbo, roobetMines } from './roobet'
+import { stakeBlackjack, stakeDice, stakeKeno, stakeLimbo, stakeMines, stakePlinko } from './stake'
 import type { Card, GameId, GameParams, Outcome, PlinkoRisk, SiteId } from './types'
 
 export const GAMES: { id: GameId; name: string }[] = [
   { id: 'dice', name: 'Dice' },
+  { id: 'limbo', name: 'Limbo' },
   { id: 'mines', name: 'Mines' },
   { id: 'keno', name: 'Keno' },
   { id: 'plinko', name: 'Plinko' },
@@ -21,7 +22,7 @@ export const SITES: {
     id: 'roobet',
     name: 'Roobet',
     scheme: 'HMAC-SHA512(serverSeed, "clientSeed - nonce")',
-    games: ['dice', 'mines', 'keno'],
+    games: ['dice', 'limbo', 'mines', 'keno'],
     unsupportedNote:
       "Roobet hasn't published reproducible code for this game, so we don't guess at it. Use Roobet's own fairness page for these bets.",
   },
@@ -29,7 +30,7 @@ export const SITES: {
     id: 'stake',
     name: 'Stake',
     scheme: 'HMAC-SHA256(serverSeed, "clientSeed:nonce:cursor")',
-    games: ['dice', 'mines', 'keno', 'plinko', 'blackjack'],
+    games: ['dice', 'limbo', 'mines', 'keno', 'plinko', 'blackjack'],
     unsupportedNote: '',
   },
 ]
@@ -85,12 +86,15 @@ export async function computeOutcome(
   if (!isSupported(site, game)) throw new Error('This game is not supported for the selected site.')
   if (site === 'roobet') {
     if (game === 'dice') return { game, roll: await roobetDice(serverSeed, clientSeed, nonce) }
+    if (game === 'limbo') return { game, multiplier: await roobetLimbo(serverSeed, clientSeed, nonce) }
     if (game === 'mines') return { game, mines: await roobetMines(serverSeed, clientSeed, nonce, params.mines) }
     return { game: 'keno', drawn: await roobetKeno(serverSeed, clientSeed, nonce) }
   }
   switch (game) {
     case 'dice':
       return { game, roll: await stakeDice(serverSeed, clientSeed, nonce) }
+    case 'limbo':
+      return { game, multiplier: await stakeLimbo(serverSeed, clientSeed, nonce) }
     case 'mines':
       return { game, mines: await stakeMines(serverSeed, clientSeed, nonce, params.mines) }
     case 'keno':

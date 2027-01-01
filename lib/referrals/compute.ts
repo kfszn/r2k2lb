@@ -18,12 +18,25 @@ export interface ReferralBreakdownRow {
   referredUsername: string
   rawEarnings: number
   cappedContribution: number
+  /** Referred player's wager claims still awaiting admin approval. */
+  pendingEarnings: number
+  /** What pendingEarnings will add once approved, within the remaining cap. */
+  pendingContribution: number
+  claimCount: number
 }
+
+export const REFERRAL_RATE_PERCENT = REFERRAL_RATE * 100
+export const REFERRAL_CAP = REFERRAL_CAP_PER_REFERRAL
 
 export interface ReferralPayoutResult {
   breakdown: ReferralBreakdownRow[]
   totalPayout: number
   periodLabel: string
+}
+
+/** Escapes LIKE wildcards so a username only ever matches itself (case-insensitively). */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`)
 }
 
 function usernameColumn(platform: Platform) {
@@ -62,23 +75,33 @@ export async function computeReferralPayout(
 
     const { data: claims, error: claimsError } = await admin
       .from('reward_claims')
-      .select('amount')
+      .select('amount, status')
       .eq('platform', platform)
       .eq('category', 'wager_milestone')
-      .ilike('username', referredUsername)
-      .in('status', ['approved', 'paid'])
+      .ilike('username', escapeLike(referredUsername))
+      .in('status', ['pending', 'approved', 'paid'])
       .gte('created_at', start.toISOString())
 
     if (claimsError) throw new Error(claimsError.message)
 
-    const rawEarnings = (claims ?? []).reduce((sum, c) => sum + (Number(c.amount) || 0), 0)
+    let rawEarnings = 0
+    let pendingEarnings = 0
+    for (const c of claims ?? []) {
+      const amount = Number(c.amount) || 0
+      if (c.status === 'pending') pendingEarnings += amount
+      else rawEarnings += amount
+    }
     const cappedContribution = Math.min(rawEarnings * REFERRAL_RATE, REFERRAL_CAP_PER_REFERRAL)
+    const pendingContribution = Math.min(pendingEarnings * REFERRAL_RATE, REFERRAL_CAP_PER_REFERRAL - cappedContribution)
 
     breakdown.push({
       referredProfileId: referredProfile.id,
       referredUsername,
       rawEarnings,
       cappedContribution,
+      pendingEarnings,
+      pendingContribution,
+      claimCount: (claims ?? []).length,
     })
   }
 
@@ -109,7 +132,7 @@ export async function computeReferralAvailable(
   const { data: referrerProfile, error: profileError } = await admin
     .from('profiles')
     .select('id')
-    .ilike(col, referrerUsername)
+    .ilike(col, escapeLike(referrerUsername))
     .maybeSingle()
 
   if (profileError) throw new Error(profileError.message)
@@ -122,9 +145,9 @@ export async function computeReferralAvailable(
     .select('amount')
     .eq('platform', platform)
     .eq('category', 'referral')
-    .ilike('username', referrerUsername)
+    .ilike('username', escapeLike(referrerUsername))
     .eq('period_label', payout.periodLabel)
-    .in('status', ['approved', 'paid'])
+    .in('status', ['pending', 'approved', 'paid'])
 
   if (postedError) throw new Error(postedError.message)
 
