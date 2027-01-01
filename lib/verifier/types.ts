@@ -1,5 +1,5 @@
 export type SiteId = 'roobet' | 'stake'
-export type GameId = 'dice' | 'mines' | 'keno' | 'plinko' | 'blackjack'
+export type GameId = 'dice' | 'limbo' | 'mines' | 'keno' | 'plinko' | 'blackjack'
 export type PlinkoRisk = 'low' | 'medium' | 'high'
 
 export type Card = { rank: string; suit: '♦' | '♥' | '♠' | '♣' }
@@ -10,6 +10,7 @@ export type GameParams = { mines: number; plinkoRows: number; plinkoRisk: Plinko
 
 export type Outcome =
   | { game: 'dice'; roll: number }
+  | { game: 'limbo'; multiplier: number }
   | { game: 'mines'; mines: number[] }
   | { game: 'keno'; drawn: number[] }
   | { game: 'plinko'; bucket: number; path: number[]; multiplier: number }

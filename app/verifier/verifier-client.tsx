@@ -63,7 +63,7 @@ export function VerifierClient() {
         <h2 id="game-heading" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
           2. Game
         </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" role="radiogroup" aria-label="Game">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2" role="radiogroup" aria-label="Game">
           {GAMES.map((g) => {
             const available = isSupported(site, g.id)
             return (

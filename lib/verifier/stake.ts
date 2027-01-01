@@ -23,6 +23,12 @@ export async function stakeDice(serverSeed: string, clientSeed: string, nonce: n
   return Math.floor(f * 10001) / 100
 }
 
+export async function stakeLimbo(serverSeed: string, clientSeed: string, nonce: number) {
+  const [f] = await stakeFloats(serverSeed, clientSeed, nonce, 1)
+  const point = (1e8 / (f * 1e8)) * 0.99
+  return Math.min(1e6, Math.max(1, Math.floor(point * 100) / 100))
+}
+
 export async function stakeMines(serverSeed: string, clientSeed: string, nonce: number, mineCount: number) {
   const floats = await stakeFloats(serverSeed, clientSeed, nonce, 24)
   return drawWithoutReplacement(floats, 25)

@@ -49,6 +49,18 @@ export function OutcomeView({ outcome, params }: { outcome: Outcome; params: Gam
           </div>
         </div>
       )
+    case 'limbo':
+      return (
+        <div className="flex flex-col items-center gap-2 py-4 text-center">
+          <span className="text-xs uppercase tracking-widest text-muted-foreground">Multiplier</span>
+          <span className="font-mono text-6xl font-black tabular-nums text-sky-300 break-all">
+            {outcome.multiplier.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x
+          </span>
+          <p className="text-sm text-muted-foreground text-pretty">
+            Any target up to <span className="font-mono text-foreground">{outcome.multiplier.toFixed(2)}x</span> would have won this bet.
+          </p>
+        </div>
+      )
     case 'mines':
       return (
         <div className="flex flex-col gap-3 items-center">
